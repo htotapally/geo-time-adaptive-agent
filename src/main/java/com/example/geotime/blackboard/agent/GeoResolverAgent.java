@@ -80,11 +80,19 @@ public class GeoResolverAgent implements BlackboardAgent {
     }
 
     private String extractCityToken(String query) {
-        String cleaned = query.replace("?", "").trim();
-        int inIdx = cleaned.toLowerCase().lastIndexOf(" in ");
-        String tail = (inIdx >= 0) ? cleaned.substring(inIdx + 4).trim() : cleaned;
-        int commaIdx = tail.indexOf(',');
-        return (commaIdx > 0) ? tail.substring(0, commaIdx).trim() : tail;
+        String cleaned = query.replaceAll("[?!.]", " ").replaceAll("\\s+", " ").trim();
+        var matcher = java.util.regex.Pattern.compile(
+                "(?i)\\b(?:in|to|visit|visiting|for|about)\\s+([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z]+)*)"
+        ).matcher(cleaned);
+        String candidate = null;
+        while (matcher.find()) {
+            candidate = matcher.group(1).trim();
+        }
+        if (candidate == null) {
+            int commaIdx = cleaned.indexOf(',');
+            candidate = (commaIdx > 0) ? cleaned.substring(0, commaIdx).trim() : cleaned;
+        }
+        return candidate;
     }
 
     private LocationMatch selectBestMatch(String rawQuery, List<LocationMatch> matches) {

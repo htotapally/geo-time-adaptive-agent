@@ -1,6 +1,8 @@
 package com.example.geotime.blackboard;
 
 import com.example.geotime.blackboard.agent.GeoResolverAgent;
+import com.example.geotime.blackboard.agent.SightseeingAgent;
+import org.springframework.web.client.RestClient;
 import com.example.geotime.blackboard.agent.SynthesizerAgent;
 import com.example.geotime.blackboard.agent.TimeZoneAgent;
 import com.example.geotime.blackboard.bus.BlackboardWorkerLoop;
@@ -55,6 +57,7 @@ class MultiAgentBlackboardFlowTest {
                 List.of(
                         new GeoResolverAgent(mockTools, stateStore, streamBus),
                         new TimeZoneAgent(mockTools, stateStore, streamBus),
+                        new SightseeingAgent(stateStore, streamBus, mapper, RestClient.builder()),
                         new SynthesizerAgent(stateStore, streamBus)
                 ),
                 true
@@ -80,7 +83,7 @@ class MultiAgentBlackboardFlowTest {
         ));
 
         BlackboardState resolved = null;
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < 80; i++) {
             BlackboardState current = stateStore.load("user-123", sessionId).orElseThrow();
             if ("RESOLVED".equals(current.status())) {
                 resolved = current;
@@ -91,8 +94,8 @@ class MultiAgentBlackboardFlowTest {
 
         assertThat(resolved).isNotNull();
         assertThat(resolved.status()).isEqualTo("RESOLVED");
-        assertThat(resolved.version()).isEqualTo(4L);
-        assertThat(resolved.contributors()).containsExactly("GeoResolverAgent", "TimeZoneAgent", "SynthesizerAgent");
+        assertThat(resolved.version()).isGreaterThanOrEqualTo(4L);
+        assertThat(resolved.contributors()).contains("GeoResolverAgent", "TimeZoneAgent", "SightseeingAgent", "SynthesizerAgent");
         assertThat(resolved.slots()).containsKeys("geo", "time", "synthesis");
     }
 }

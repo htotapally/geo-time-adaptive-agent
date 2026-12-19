@@ -3,150 +3,119 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Adaptive Agentic Geo-Time UI</title>
+  <title>Adaptive Multi-Agent Geo-Time & Sightseeing Chat</title>
   <style>
     :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --primary-hover: #2563eb; --success: #10b981; --error: #ef4444; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 720px; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem 1rem; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 780px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.4rem; }
     .badge { background: #1d4ed833; color: #60a5fa; border: 1px solid #3b82f655; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
     .tenant-badge { background: #065f4644; color: #34d399; border: 1px solid #10b98155; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
-    h1 { margin: 0.25rem 0; font-size: 1.75rem; }
-    .subtitle { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.95rem; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
-    .input-group { display: flex; gap: 0.65rem; flex-wrap: wrap; }
-    input[type="text"], input[type="password"] { flex: 1; min-width: 140px; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.7rem 0.9rem; border-radius: 8px; font-size: 0.95rem; }
-    button { background: var(--primary); color: white; border: none; padding: 0.7rem 1.15rem; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    h1 { margin: 0.2rem 0; font-size: 1.65rem; }
+    .subtitle { color: var(--muted); margin: 0 0 1rem; font-size: 0.92rem; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.35rem; margin-bottom: 1rem; }
+    .input-group { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    input[type="text"], input[type="password"], textarea { flex: 1; min-width: 150px; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.7rem 0.9rem; border-radius: 8px; font-size: 0.95rem; }
+    textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
+    button { background: var(--primary); color: white; border: none; padding: 0.7rem 1.1rem; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
     button:hover:not(:disabled) { background: var(--primary-hover); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-secondary { background: #334155; }
     .btn-danger { background: #991b1b; }
-    .quick-tests { margin-top: 0.85rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
+    .quick-tests { margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; font-size: 0.82rem; color: var(--muted); }
     .pill { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.8rem; }
     .pill:hover { border-color: var(--primary); }
-    .error-box { display: none; background: #7f1d1d44; border: 1px solid var(--error); color: #fca5a5; padding: 1rem; border-radius: 8px; margin-bottom: 1.25rem; }
-    .result-card { display: none; background: var(--card); border: 1px solid var(--success); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.25rem; }
-    .verified-tag { color: var(--success); font-size: 0.85rem; font-weight: 700; text-transform: uppercase; }
-    .time-label { color: var(--muted); font-size: 0.85rem; margin-top: 1rem; }
-    .time-value { font-size: 2rem; font-weight: 700; margin-top: 0.25rem; }
-    .mono-log { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem; font-family: monospace; font-size: 0.8rem; color: #cbd5e1; white-space: pre-wrap; margin-top: 0.75rem; max-height: 220px; overflow-y: auto; }
-    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
-    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 460px; padding: 1.5rem; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
-    .close-btn { background: transparent; color: var(--muted); font-size: 1.5rem; padding: 0 0.5rem; }
-    .checkpoint-badge { background: var(--bg); border: 1px solid var(--border); padding: 0.5rem 0.75rem; border-radius: 6px; font-family: monospace; font-size: 0.85rem; color: #93c5fd; margin-bottom: 1rem; }
-    .options-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; margin: 0.75rem 0 1.25rem; max-height: 220px; overflow-y: auto; }
-    .option-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); text-align: left; padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
-    .option-btn.selected { background: #1d4ed844; border-color: var(--primary); color: #93c5fd; font-weight: 700; }
-    select.option-select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 0.75rem; border-radius: 8px; margin: 0.75rem 0 1.25rem; }
-    .resuming-text { display: none; color: #60a5fa; font-size: 0.85rem; margin-bottom: 0.75rem; }
-    a.ui-link { color: #60a5fa; text-decoration: none; font-size: 0.85rem; }
+    .chat-box { display: flex; flex-direction: column; gap: 0.85rem; max-height: 430px; overflow-y: auto; padding: 0.25rem 0; margin-bottom: 0.85rem; }
+    .msg { padding: 0.9rem 1.1rem; border-radius: 12px; max-width: 90%; line-height: 1.45; font-size: 0.95rem; }
+    .msg-user { align-self: flex-end; background: #1d4ed855; border: 1px solid #3b82f688; }
+    .msg-agent { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); width: 100%; }
+    .agent-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+    .chip { background: #065f4644; color: #34d399; border: 1px solid #10b98144; font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 600; }
+    .time-banner { background: #1e293b; border-left: 3px solid var(--success); padding: 0.55rem 0.8rem; border-radius: 6px; margin: 0.5rem 0; font-weight: 600; color: #6ee7b7; }
+    .landmarks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.5rem; margin-top: 0.6rem; }
+    .landmark-card { background: #1e293b; border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.82rem; }
+    .landmark-card a { color: #60a5fa; text-decoration: none; font-weight: 600; }
+    .landmark-card a:hover { text-decoration: underline; }
+    .mono-log { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; font-family: monospace; font-size: 0.78rem; color: #cbd5e1; white-space: pre-wrap; margin-top: 0.65rem; max-height: 180px; overflow-y: auto; }
+    a.ui-link { color: #60a5fa; text-decoration: none; font-size: 0.84rem; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="top-bar">
-      <div class="badge">Keycloak OAuth2 • Temporal • Redis Streams Blackboard</div>
+      <div class="badge">Multi-Agent Blackboard • GeoTime + Public Sightseeing Agent</div>
       <div id="active-user-badge" class="tenant-badge" style="display:none"></div>
     </div>
-    <h1>Adaptive Geo-Time Orchestrator</h1>
-    <p class="subtitle">Multi-Tenant Memory Isolation, Lua CAS Blackboard &amp; Temporal Durable Supervision</p>
+    <h1>Agentic City Concierge &amp; Memory Lab</h1>
+    <p class="subtitle">Ask naturally for local time &amp; public sightseeing landmarks — orchestrated via Temporal, Redis Streams &amp; Milvus</p>
 
     <div id="login-panel" class="panel">
-      <div style="font-weight:700; margin-bottom:0.65rem;">Sign In (Keycloak Realm: <code>aiops</code>)</div>
+      <div style="font-weight:700; margin-bottom:0.55rem;">Sign In (Keycloak Realm: <code>aiops</code>)</div>
       <div class="input-group">
-        <input type="text" id="login-username" placeholder="Username (e.g. alice)" value="alice" />
+        <input type="text" id="login-username" placeholder="Username" value="alice" />
         <input type="password" id="login-password" placeholder="Password" value="alice123" />
         <button id="login-btn" onclick="loginKeycloak()">Sign In</button>
       </div>
       <div class="quick-tests">
-        <span>Test Tenants:</span>
-        <button type="button" class="pill" onclick="quickLogin('alice','alice123')">Login as Alice (Researcher)</button>
-        <button type="button" class="pill" onclick="quickLogin('bob','bob123')">Login as Bob (Auditor)</button>
+        <span>Tenants:</span>
+        <button type="button" class="pill" onclick="quickLogin('alice','alice123')">Login as Alice</button>
+        <button type="button" class="pill" onclick="quickLogin('bob','bob123')">Login as Bob</button>
       </div>
     </div>
 
-    <div id="session-banner" class="panel" style="display:none; padding:0.9rem 1.25rem;">
+    <div id="session-banner" class="panel" style="display:none; padding:0.75rem 1.2rem;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
         <div>
-          <span style="color:var(--muted); font-size:0.85rem;">Authenticated Tenant:</span>
+          <span style="color:var(--muted); font-size:0.84rem;">Tenant:</span>
           <strong id="banner-user" style="color:#34d399;"></strong>
-          <span id="banner-sub" style="color:var(--muted); font-family:monospace; font-size:0.8rem;"></span>
+          <span id="banner-sub" style="color:var(--muted); font-family:monospace; font-size:0.78rem;"></span>
         </div>
         <div style="display:flex; gap:0.5rem;">
-          <a class="ui-link" href="http://localhost:8233" target="_blank" style="padding:0.45rem 0.6rem;">Temporal UI ↗</a>
-          <button type="button" class="btn-secondary" style="padding:0.45rem 0.85rem;" onclick="logoutUser()">Switch User</button>
+          <a class="ui-link" href="http://localhost:8233" target="_blank" style="padding:0.4rem 0.6rem;">Temporal UI ↗</a>
+          <button type="button" class="btn-secondary" style="padding:0.4rem 0.8rem;" onclick="logoutUser()">Switch User</button>
         </div>
       </div>
     </div>
 
     <div class="panel">
+      <div id="chat-box" class="chat-box">
+        <div class="msg msg-agent">
+          <div class="agent-chips"><span class="chip">GeoResolverAgent</span><span class="chip">TimeZoneAgent</span><span class="chip">Public SightseeingAgent</span><span class="chip">SynthesizerAgent</span></div>
+          Ask me anything about a U.S. city—for example: <em>"I am visiting Richmond, Virginia today. What time is it there and what are the top sightseeing spots?"</em>
+        </div>
+      </div>
       <div class="input-group">
-        <input type="text" id="city-input" placeholder="Enter U.S. City Name" />
-        <button id="resolve-btn" onclick="resolveTime()">Resolve Time</button>
+        <textarea id="chat-input" placeholder="Write a message (e.g., What time is it in Richmond, Virginia and what historic places should I visit?)"></textarea>
+        <button id="send-btn" onclick="sendChatMessage()">Send</button>
       </div>
       <div class="quick-tests">
-        <span>Quick Tests:</span>
-        <button type="button" class="pill" onclick="runQuickTest('Atlanta')">Atlanta (Pipeline)</button>
-        <button type="button" class="pill" onclick="runQuickTest('Gary, IN')">Gary, IN (Split Zone)</button>
-        <button type="button" class="pill" onclick="runQuickTest('Springfield')">Springfield (Fan-Out)</button>
-        <button type="button" class="pill" onclick="runQuickTest('Franklin')">Franklin (HITL Guardrail)</button>
+        <span>Try Prompts:</span>
+        <button type="button" class="pill" onclick="sendPreset('I am visiting Richmond, Virginia today. What time is it and what are the top sightseeing places?')">Richmond, VA Concierge</button>
+        <button type="button" class="pill" onclick="sendPreset('Plan a quick stop in Boston, Massachusetts—local time and landmarks?')">Boston, MA Concierge</button>
+        <button type="button" class="pill" onclick="sendPreset('What is the time and top attractions in Seattle, Washington?')">Seattle, WA Concierge</button>
       </div>
-    </div>
-
-    <div id="error-box" class="error-box">
-      <strong>Orchestration Error:</strong> <span id="error-msg"></span>
-    </div>
-
-    <div id="result-card" class="result-card">
-      <div class="verified-tag">✓ Deterministic Result Verified</div>
-      <h2 id="result-title">City, State</h2>
-      <div class="time-label">Current Local Time</div>
-      <div id="result-time" class="time-value">--:-- --</div>
     </div>
 
     <div class="panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
-        <strong>Tenant Blackboard Memory &amp; Poisoning Isolation Lab</strong>
-        <span style="color:var(--muted); font-size:0.8rem;">Redis Streams + Lua CAS + Temporal</span>
-      </div>
-      <div class="input-group" style="margin-bottom:0.65rem;">
-        <input type="text" id="bb-query-input" value="What time is it in Richmond, Virginia?" placeholder="Query for Redis/Temporal Blackboard" />
-        <button onclick="runBlackboardSession()">Run Blackboard</button>
-        <button type="button" class="btn-secondary" onclick="recallMilvusEpisodes()">Recall Milvus Episodes</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.55rem;">
+        <strong>Tenant Memory Isolation &amp; Episodic Recall Lab</strong>
+        <span style="color:var(--muted); font-size:0.78rem;">Redis CAS + Milvus VectorStore</span>
       </div>
       <div class="input-group">
-        <input type="text" id="target-session-id" placeholder="Saved sessionId (auto-filled after run)" />
-        <button type="button" class="btn-danger" onclick="probeSessionIsolation()">Probe / Poison Session as Current User</button>
+        <input type="text" id="target-session-id" placeholder="Latest sessionId (auto-saved)" />
+        <button type="button" class="btn-secondary" onclick="recallMilvusEpisodes()">Recall Milvus Episodes</button>
+        <button type="button" class="btn-danger" onclick="probeSessionIsolation()">Probe Other User Session</button>
       </div>
-      <div id="bb-log" class="mono-log">Sign in as Alice, run a Blackboard query, then switch to Bob and click "Probe / Poison Session" to verify tenant isolation.</div>
-    </div>
-  </div>
-
-  <div id="clarification-modal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 style="margin:0">Agent Clarification Required</h3>
-        <button type="button" class="close-btn" onclick="closeModal()">×</button>
-      </div>
-      <div class="checkpoint-badge">Postgres Checkpoint: <span id="checkpoint-id">---</span></div>
-      <label>Select the matching state:</label>
-      <div id="dynamic-options-container"></div>
-      <div id="resuming-status" class="resuming-text">Resuming Postgres checkpoint &amp; validating...</div>
-      <button id="resume-btn" style="width: 100%;" disabled onclick="resumeCheckpoint()">Resume</button>
+      <div id="bb-log" class="mono-log">Send a chat message as Alice, then switch to Bob to test Redis session isolation and Milvus episodic recall filtering.</div>
     </div>
   </div>
   <script>
     const KEYCLOAK_TOKEN_URL = 'http://localhost:8180/realms/aiops/protocol/openid-connect/token';
-    const API_QUERY = '/api/geo-time/query';
-    const API_RESUME = '/api/geo-time/resume';
     const API_BB_QUERY = '/api/blackboard/query';
     const API_BB_SESSION = '/api/blackboard/sessions';
-
     let accessToken = localStorage.getItem('geotime_jwt') || '';
-    let currentCheckpointId = null;
-    let selectedOption = null;
+    let lastQueryText = 'Richmond';
 
     function parseJwt(token) {
       try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }
@@ -156,8 +125,7 @@
     function syncAuthUi() {
       const claims = accessToken ? parseJwt(accessToken) : null;
       if (!claims || (claims.exp && claims.exp * 1000 <= Date.now())) {
-        accessToken = '';
-        localStorage.removeItem('geotime_jwt');
+        accessToken = ''; localStorage.removeItem('geotime_jwt');
         document.getElementById('login-panel').style.display = 'block';
         document.getElementById('session-banner').style.display = 'none';
         document.getElementById('active-user-badge').style.display = 'none';
@@ -184,7 +152,6 @@
       const password = document.getElementById('login-password').value;
       const btn = document.getElementById('login-btn');
       btn.disabled = true; btn.textContent = 'Signing in...';
-      document.getElementById('error-box').style.display = 'none';
       try {
         const res = await fetch(KEYCLOAK_TOKEN_URL, {
           method: 'POST',
@@ -197,7 +164,7 @@
         localStorage.setItem('geotime_jwt', accessToken);
         syncAuthUi();
       } catch (err) {
-        showError(`Login failed: ${err.message}`);
+        appendAgentHtml(`<span style="color:#fca5a5;">Login failed: ${err.message}</span>`);
       } finally {
         btn.disabled = false; btn.textContent = 'Sign In';
       }
@@ -205,148 +172,102 @@
 
     function logoutUser() { accessToken = ''; localStorage.removeItem('geotime_jwt'); syncAuthUi(); }
     function authHeaders() { return accessToken ? { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` } : { 'Content-Type': 'application/json' }; }
-    function runQuickTest(city) { document.getElementById('city-input').value = city; resolveTime(); }
-    async function resolveTime() {
-      const query = document.getElementById('city-input').value.trim();
-      if (!query) return;
-      const btn = document.getElementById('resolve-btn');
-      btn.disabled = true; btn.textContent = 'Orchestrating...';
-      document.getElementById('error-box').style.display = 'none';
-      document.getElementById('result-card').style.display = 'none';
-      try {
-        const res = await fetch(API_QUERY, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ query }) });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const report = await res.json();
-        const needsClarification = report.clarificationRequired ?? report.ambiguous ?? (report.checkpointId != null || (report.results && report.results.length > 1));
-        if (needsClarification) openClarificationModal(report.checkpointId, report.results || [], report.statusMessage || '');
-        else if (report.results && report.results.length === 1) showResultCard(report.results[0]);
-        else showError(report.statusMessage || 'No matching locations found.');
-      } catch (err) { showError(err.message); }
-      finally { btn.disabled = false; btn.textContent = 'Resolve Time'; }
+
+    function appendUserBubble(text) {
+      const box = document.getElementById('chat-box');
+      const div = document.createElement('div');
+      div.className = 'msg msg-user';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
     }
 
-    async function runBlackboardSession() {
-      const query = document.getElementById('bb-query-input').value.trim();
-      const logEl = document.getElementById('bb-log');
-      if (!query) return;
-      logEl.textContent = 'Submitting query to Temporal + Redis Streams Blackboard...';
+    function appendAgentHtml(html) {
+      const box = document.getElementById('chat-box');
+      const div = document.createElement('div');
+      div.className = 'msg msg-agent';
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function sendPreset(text) { document.getElementById('chat-input').value = text; sendChatMessage(); }
+
+    async function sendChatMessage() {
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      lastQueryText = text;
+      appendUserBubble(text);
+
+      const btn = document.getElementById('send-btn');
+      btn.disabled = true;
+      const statusBubble = appendAgentHtml('<span style="color:#94a3b8;">Dispatching to Temporal &amp; Redis Streams Blackboard (GeoResolverAgent → TimeZoneAgent + SightseeingAgent)...</span>');
+
       try {
-        const res = await fetch(API_BB_QUERY, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ query }) });
+        const res = await fetch(API_BB_QUERY, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ query: text }) });
         const init = await res.json();
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(init)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${init.detail || JSON.stringify(init)}`);
+
         const sid = init.sessionId;
         document.getElementById('target-session-id').value = sid;
         localStorage.setItem('last_bb_session', sid);
-        logEl.textContent = `Started workflow geotime-${sid} (v${init.version} ${init.status})...\nWaiting for GeoResolverAgent -> TimeZoneAgent -> SynthesizerAgent...`;
-        await new Promise(r => setTimeout(r, 2500));
-        const pollRes = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
-        const finalState = await pollRes.json();
-        logEl.textContent = `Temporal UI: http://localhost:8233/namespaces/default/workflows/geotime-${sid}\n` + JSON.stringify(finalState, null, 2);
-      } catch (err) { logEl.textContent = `Error: ${err.message}`; }
+
+        let state = init;
+        for (let i = 0; i < 20; i++) {
+          await new Promise(r => setTimeout(r, 350));
+          const poll = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
+          if (poll.ok) {
+            state = await poll.json();
+            if (state.status === 'RESOLVED') break;
+          }
+        }
+
+        const syn = state.slots?.synthesis || {};
+        const places = syn.places || state.slots?.sightseeing?.places || [];
+        const chips = (state.contributors || []).map(c => `<span class="chip">${c}</span>`).join('');
+        const cards = places.map(p => `<div class="landmark-card"><a href="${p.url}" target="_blank">${p.name} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
+
+        statusBubble.innerHTML = `
+          <div class="agent-chips">${chips}<a class="ui-link" style="margin-left:auto;" href="http://localhost:8233/namespaces/default/workflows/geotime-${sid}" target="_blank">Temporal Trace ↗</a></div>
+          <div>${syn.answer || 'Session state: ' + state.status}</div>
+          ${syn.localTime ? `<div class="time-banner">🕒 ${syn.city}, ${syn.state}: ${syn.localTime} (${syn.timeZone})</div>` : ''}
+          ${cards ? `<div style="font-size:0.82rem;color:#94a3b8;margin-top:0.5rem;">Top Sightseeing Landmarks (Public Wikipedia Agent):</div><div class="landmarks-grid">${cards}</div>` : ''}
+        `;
+        document.getElementById('bb-log').textContent = JSON.stringify(state, null, 2);
+      } catch (err) {
+        statusBubble.innerHTML = `<span style="color:#fca5a5;">Error: ${err.message}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function recallMilvusEpisodes() {
-      const q = document.getElementById('bb-query-input').value.trim() || 'Richmond';
       const logEl = document.getElementById('bb-log');
       const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
-      logEl.textContent = `Querying Milvus episodic memory (filter: userId == '${claims.sub || 'anonymous'}') for "${q}"...`;
+      logEl.textContent = `Querying Milvus episodic memory for tenant=${claims.preferred_username || claims.sub}...`;
       try {
-        const res = await fetch(`/api/blackboard/episodes?query=${encodeURIComponent(q)}&topK=5`, { headers: authHeaders() });
+        const res = await fetch(`/api/blackboard/episodes?query=${encodeURIComponent(lastQueryText)}&topK=5`, { headers: authHeaders() });
         const episodes = await res.json();
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(episodes)}`);
-        logEl.textContent = `[MILVUS EPISODIC RECALL - Tenant: ${claims.preferred_username || claims.sub}] Found ${episodes.length} episode(s):\n` + JSON.stringify(episodes, null, 2);
-      } catch (err) {
-        logEl.textContent = `Milvus recall note: ${err.message}`;
-      }
+        logEl.textContent = `[MILVUS EPISODIC RECALL - ${claims.preferred_username || claims.sub}] Found ${episodes.length} episode(s):\n` + JSON.stringify(episodes, null, 2);
+      } catch (err) { logEl.textContent = `Error: ${err.message}`; }
     }
 
     async function probeSessionIsolation() {
       const sid = document.getElementById('target-session-id').value.trim();
       const logEl = document.getElementById('bb-log');
-      if (!sid) { logEl.textContent = 'Enter or generate a sessionId first.'; return; }
+      if (!sid) { logEl.textContent = 'Send a chat message first to populate sessionId.'; return; }
       const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
-      logEl.textContent = `Probing session=${sid} as tenant=${claims.preferred_username || claims.sub}...`;
-      try {
-        const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
-        const body = await res.json();
-        logEl.textContent = (!res.ok ? `[ISOLATION VERIFIED - HTTP ${res.status}] Cross-tenant read blocked!\n` : `[OWNER ACCESS - HTTP 200] Session belongs to active tenant:\n`) + JSON.stringify(body, null, 2);
-      } catch (err) { logEl.textContent = `Probe error: ${err.message}`; }
+      const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
+      const body = await res.json();
+      logEl.textContent = (!res.ok ? `[ISOLATION VERIFIED - HTTP ${res.status}] Cross-tenant read blocked for ${claims.preferred_username}!\n` : `[OWNER ACCESS - HTTP 200]\n`) + JSON.stringify(body, null, 2);
     }
 
-    function openClarificationModal(checkpointId, locations, statusMessage) {
-      currentCheckpointId = checkpointId; selectedOption = null;
-      document.getElementById('checkpoint-id').textContent = checkpointId || 'Parallel Fan-Out (No Checkpoint Needed)';
-      document.getElementById('resume-btn').disabled = true;
-      document.getElementById('resuming-status').style.display = 'none';
-      const container = document.getElementById('dynamic-options-container');
-      container.innerHTML = '';
-      let options = locations.map(loc => ({ state: loc.state, label: loc.county ? `${loc.state} (${loc.county})` : loc.state, fullMatch: loc }));
-      if (options.length === 0 && statusMessage) {
-        const m = statusMessage.match(/\(including\s+([^)]+)\)/i);
-        if (m) {
-          options = [...new Set(m[1].split(',').map(s => s.trim()).filter(Boolean))]
-            .map(st => ({ state: st, label: st, fullMatch: null }));
-        }
-      }
-      if (options.length === 0) {
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.placeholder = statusMessage || 'Enter city, state (e.g. Atlanta, Georgia)';
-        inp.style.width = '100%';
-        inp.style.margin = '0.75rem 0 1.25rem';
-        inp.oninput = (e) => {
-          const val = e.target.value.trim();
-          selectedOption = val ? { state: val, label: val, fullMatch: null } : null;
-          document.getElementById('resume-btn').disabled = !selectedOption;
-        };
-        container.appendChild(inp);
-      } else if (options.length > 8) {
-        const select = document.createElement('select');
-        select.className = 'option-select';
-        select.innerHTML = `<option value="">-- Choose from ${options.length} matches --</option>`;
-        options.forEach((opt, idx) => select.add(new Option(opt.label, idx)));
-        select.onchange = (e) => { selectedOption = e.target.value !== '' ? options[e.target.value] : null; document.getElementById('resume-btn').disabled = !selectedOption; };
-        container.appendChild(select);
-      } else {
-        const grid = document.createElement('div');
-        grid.className = 'options-grid';
-        options.forEach(opt => {
-          const btn = document.createElement('button');
-          btn.type = 'button'; btn.className = 'option-btn'; btn.textContent = opt.label;
-          btn.onclick = () => { grid.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected')); btn.classList.add('selected'); selectedOption = opt; document.getElementById('resume-btn').disabled = false; };
-          grid.appendChild(btn);
-        });
-        container.appendChild(grid);
-      }
-      document.getElementById('clarification-modal').style.display = 'flex';
-    }
-
-    async function resumeCheckpoint() {
-      if (!selectedOption) return;
-      if (!currentCheckpointId && selectedOption.fullMatch?.localTime) { closeModal(); showResultCard(selectedOption.fullMatch); return; }
-      document.getElementById('resume-btn').disabled = true;
-      document.getElementById('resuming-status').style.display = 'block';
-      try {
-        const res = await fetch(API_RESUME, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ checkpointId: currentCheckpointId, chosenState: selectedOption.state, message: selectedOption.state }) });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const report = await res.json();
-        closeModal();
-        if (report.results && report.results.length > 0) showResultCard(report.results[0]);
-        else showError(report.statusMessage || 'Clarification failed.');
-      } catch (err) { closeModal(); showError(err.message); }
-    }
-
-    function showResultCard(item) {
-      document.getElementById('result-title').textContent = `${item.city}, ${item.state}`;
-      const time = item.localTime || item.currentTime || item.formattedTime || item.time || item.local_time;
-      const tz = item.timeZone || item.timezone || item.zoneId || item.time_zone;
-      document.getElementById('result-time').textContent = (time && tz) ? `${time} (${tz})` : (time || Object.values(item).filter(Boolean).join(' • '));
-      document.getElementById('result-card').style.display = 'block';
-    }
-
-    function closeModal() { document.getElementById('clarification-modal').style.display = 'none'; }
-    function showError(msg) { document.getElementById('error-msg').textContent = msg; document.getElementById('error-box').style.display = 'block'; }
-    document.getElementById('city-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') resolveTime(); });
+    document.getElementById('chat-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+    });
     const savedSid = localStorage.getItem('last_bb_session');
     if (savedSid) document.getElementById('target-session-id').value = savedSid;
     syncAuthUi();

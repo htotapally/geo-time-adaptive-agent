@@ -8,7 +8,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Component
 public class SynthesizerAgent implements BlackboardAgent {
@@ -31,7 +33,8 @@ public class SynthesizerAgent implements BlackboardAgent {
 
     @Override
     public boolean supportsEventType(String eventType) {
-        return TimeZoneAgent.EVENT_TIMEZONE_RESOLVED.equals(eventType);
+        return TimeZoneAgent.EVENT_TIMEZONE_RESOLVED.equals(eventType)
+                || SightseeingAgent.EVENT_SIGHTSEEING_RESOLVED.equals(eventType);
     }
 
     @Override
@@ -40,17 +43,31 @@ public class SynthesizerAgent implements BlackboardAgent {
         BlackboardState current = stateStore.load(event.userId(), event.sessionId())
                 .orElseThrow(() -> new IllegalStateException("Missing Blackboard state for session=" + event.sessionId()));
 
+        if ("RESOLVED".equals(current.status())) {
+            return;
+        }
+        // Barrier synchronization: wait until both parallel specialists (time + sightseeing) have populated their slots
+        if (!current.slots().containsKey("time") || !current.slots().containsKey("sightseeing")) {
+            return;
+        }
+
         Map<String, Object> geo = (Map<String, Object>) current.slots().getOrDefault("geo", Map.of());
         Map<String, Object> time = (Map<String, Object>) current.slots().getOrDefault("time", Map.of());
+        Map<String, Object> sight = (Map<String, Object>) current.slots().getOrDefault("sightseeing", Map.of());
 
         String city = String.valueOf(geo.getOrDefault("city", "Unknown City"));
         String state = String.valueOf(geo.getOrDefault("state", ""));
         String zone = String.valueOf(time.getOrDefault("timeZone", "UTC"));
         String localTime = String.valueOf(time.getOrDefault("localTime", ""));
+        List<Map<String, String>> places = (List<Map<String, String>>) sight.getOrDefault("places", List.of());
+
+        String landmarksSummary = places.isEmpty()
+                ? "Historic Downtown"
+                : places.stream().limit(4).map(p -> p.getOrDefault("name", "")).collect(Collectors.joining(", "));
 
         String answer = String.format(
-                "The current local time in %s, %s (%s) is %s.",
-                city, state, zone, localTime
+                "In %s, %s (%s), the current local time is %s. Top nearby sightseeing highlights from our public landmark agent include: %s.",
+                city, state, zone, localTime, landmarksSummary
         );
 
         Map<String, Object> synthesisSlot = Map.of(
@@ -58,7 +75,8 @@ public class SynthesizerAgent implements BlackboardAgent {
                 "city", city,
                 "state", state,
                 "timeZone", zone,
-                "localTime", localTime
+                "localTime", localTime,
+                "places", places
         );
 
         stateStore.mergeSlotWithRetry(
@@ -69,7 +87,7 @@ public class SynthesizerAgent implements BlackboardAgent {
                 )
         );
 
-        log.info("[{}] Resolved Blackboard session={} -> {}", agentName(), event.sessionId(), answer);
+        log.info("[{}] Resolved multi-agent chat session={} -> {}", agentName(), event.sessionId(), answer);
 
         streamBus.publish(BlackboardEvent.of(
                 event.sessionId(), event.userId(), EVENT_BLACKBOARD_RESOLVED,
