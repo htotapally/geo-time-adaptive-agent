@@ -217,7 +217,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const report = await res.json();
         const needsClarification = report.clarificationRequired ?? report.ambiguous ?? (report.checkpointId != null || (report.results && report.results.length > 1));
-        if (needsClarification) openClarificationModal(report.checkpointId, report.results || []);
+        if (needsClarification) openClarificationModal(report.checkpointId, report.results || [], report.statusMessage || '');
         else if (report.results && report.results.length === 1) showResultCard(report.results[0]);
         else showError(report.statusMessage || 'No matching locations found.');
       } catch (err) { showError(err.message); }
@@ -257,14 +257,21 @@
       } catch (err) { logEl.textContent = `Probe error: ${err.message}`; }
     }
 
-    function openClarificationModal(checkpointId, locations) {
+    function openClarificationModal(checkpointId, locations, statusMessage) {
       currentCheckpointId = checkpointId; selectedOption = null;
       document.getElementById('checkpoint-id').textContent = checkpointId || 'Parallel Fan-Out (No Checkpoint Needed)';
       document.getElementById('resume-btn').disabled = true;
       document.getElementById('resuming-status').style.display = 'none';
       const container = document.getElementById('dynamic-options-container');
       container.innerHTML = '';
-      const options = locations.map(loc => ({ state: loc.state, label: loc.county ? `${loc.state} (${loc.county})` : loc.state, fullMatch: loc }));
+      let options = locations.map(loc => ({ state: loc.state, label: loc.county ? `${loc.state} (${loc.county})` : loc.state, fullMatch: loc }));
+      if (options.length === 0 && statusMessage) {
+        const m = statusMessage.match(/\(including\s+([^)]+)\)/i);
+        if (m) {
+          options = [...new Set(m[1].split(',').map(s => s.trim()).filter(Boolean))]
+            .map(st => ({ state: st, label: st, fullMatch: null }));
+        }
+      }
       if (options.length > 8) {
         const select = document.createElement('select');
         select.className = 'option-select';
