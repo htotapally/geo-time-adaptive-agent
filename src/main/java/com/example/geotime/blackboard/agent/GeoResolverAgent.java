@@ -86,6 +86,30 @@ public class GeoResolverAgent implements BlackboardAgent {
             if (city.isBlank()) continue;
             List<LocationMatch> matches = geoTimeTools.lookupLocation(city);
             if (!matches.isEmpty()) {
+                // Adaptive HITL Disambiguation: when user asks about 1 city with no state and multiple states exist
+                if (plannedStops.size() == 1 && stateHint.isBlank() && matches.size() > 1) {
+                    Map<String, Map<String, Object>> byState = new LinkedHashMap<>();
+                    for (LocationMatch m : matches) {
+                        if (m.state() != null && !m.state().isBlank() && !m.state().equalsIgnoreCase("Unknown State")) {
+                            byState.putIfAbsent(m.state(), Map.of(
+                                    "city", m.city(), "county", m.county(), "state", m.state(),
+                                    "latitude", m.latitude(), "longitude", m.longitude()
+                            ));
+                        }
+                    }
+                    if (byState.size() > 1) {
+                        List<Map<String, Object>> candidates = new ArrayList<>(byState.values());
+                        Map<String, Object> disambigSlot = Map.of("city", city, "candidates", candidates);
+                        stateStore.mergeSlotWithRetry(
+                                event.userId(), event.sessionId(), agentName(), "disambiguation", disambigSlot,
+                                s -> new BlackboardState(s.sessionId(), s.userId(), s.version(), "NEEDS_DISAMBIGUATION",
+                                        s.query(), s.slots(), s.contributors(), s.updatedAt())
+                        );
+                        log.info("[{}] Ambiguous city '{}' ({} states) -> paused at NEEDS_DISAMBIGUATION (session={})",
+                                agentName(), city, candidates.size(), event.sessionId());
+                        return;
+                    }
+                }
                 LocationMatch m = matches.stream()
                         .filter(x -> !stateHint.isBlank() && x.state().equalsIgnoreCase(stateHint))
                         .findFirst()

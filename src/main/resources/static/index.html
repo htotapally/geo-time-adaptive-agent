@@ -315,7 +315,7 @@
         for (let i = 0; i < 35; i++) {
           await new Promise(r => setTimeout(r, 400));
           const poll = await fetch(`${API_BB_SESSION}/${encodeURIComponent(activeSessionId)}`, { headers: authHeaders() });
-          if (poll.ok) { state = await poll.json(); if (state.status === 'RESOLVED' && state.slots?.synthesis?.answer) break; }
+          if (poll.ok) { state = await poll.json(); if ((state.status === 'RESOLVED' && state.slots?.synthesis?.answer) || state.status === 'NEEDS_DISAMBIGUATION') break; }
         }
         if (temporalRuns[0] && temporalRuns[0].wfId === wfId) {
           temporalRuns[0].status = state.status;
@@ -330,7 +330,20 @@
         const traceUrl = `http://localhost:8233/namespaces/default/workflows/geotime-${esc(activeSessionId)}-v${init.version}`;
 
         let bodyHtml = '';
-        if (stops.length > 1) {
+        if (state.status === 'NEEDS_DISAMBIGUATION') {
+          const candidates = state.slots?.disambiguation?.candidates || [];
+          const cityLabel = state.slots?.disambiguation?.city || 'this city';
+          const groupName = `disambig-${Date.now()}`;
+          window._pendingCandidates = candidates;
+          const radios = candidates.map((c, idx) => `
+            <label style="display:flex;align-items:center;gap:0.55rem;padding:0.45rem 0.65rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:0.4rem;cursor:pointer;">
+              <input type="radio" name="${groupName}" value="${idx}" style="width:auto;min-width:auto;" onchange="document.getElementById('confirm-${groupName}').disabled=false" />
+              <span><strong>${esc(c.city)}, ${esc(c.state)}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${esc(c.county || 'U.S.')})</span></span>
+            </label>`).join('');
+          bodyHtml = `<div style="margin-bottom:0.5rem;">Multiple U.S. states match <strong>${esc(cityLabel)}</strong>. Please choose which state you meant:</div>
+            <div id="group-${groupName}">${radios}</div>
+            <button id="confirm-${groupName}" class="btn" style="margin-top:0.4rem;" disabled onclick="submitDisambiguation('${groupName}', '${esc(activeSessionId)}', '${esc(traceUrl)}')">Confirm State &amp; Continue</button>`;
+        } else if (stops.length > 1) {
           const rows = stops.map((st, idx) => {
             const label = `${st.city}, ${st.state}`;
             const cityPlaces = places.filter(p => (p.city || '').toLowerCase() === label.toLowerCase());
@@ -353,6 +366,43 @@
         bubble.innerHTML = `<span style="color:#fca5a5;">Error: ${esc(err.message)}</span>`;
       } finally { btn.disabled = false; }
     }
+    async function submitDisambiguation(groupName, sid, traceUrl) {
+      const checked = document.querySelector(`input[name="${groupName}"]:checked`);
+      if (!checked) return;
+      const chosen = (window._pendingCandidates || [])[Number(checked.value)];
+      if (!chosen) return;
+      const btn = document.getElementById(`confirm-${groupName}`);
+      btn.disabled = true; btn.textContent = 'Signaling Temporal Workflow...';
+
+      const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}/disambiguate`, {
+        method: 'POST', headers: authHeaders(), body: JSON.stringify(chosen)
+      });
+      if (!res.ok) {
+        btn.textContent = `Signal failed (HTTP ${res.status})`;
+        return;
+      }
+
+      let state = null;
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 400));
+        const poll = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
+        if (poll.ok) {
+          state = await poll.json();
+          if (state.status === 'RESOLVED' && state.slots?.synthesis?.answer) break;
+        }
+      }
+      if (!state) return;
+      const syn = state.slots?.synthesis || {};
+      const places = syn.places || state.slots?.sightseeing?.places || [];
+      const chips = (state.contributors || []).map(c => `<span class="tag">${esc(c)}</span>`).join('');
+      const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
+      const bubble = btn.closest('.bubble');
+      bubble.innerHTML = `<div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>
+        <div style="white-space:pre-line;">${esc(syn.answer || '')}</div>
+        ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
+        ${cards ? `<div class="places">${cards}</div>` : ''}`;
+    }
+
     async function refreshSessionHistory() {
       const metaEl = document.getElementById('history-meta-table');
       const turnsEl = document.getElementById('history-turns-table');
