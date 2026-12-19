@@ -272,7 +272,19 @@
             .map(st => ({ state: st, label: st, fullMatch: null }));
         }
       }
-      if (options.length > 8) {
+      if (options.length === 0) {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = statusMessage || 'Enter city, state (e.g. Atlanta, Georgia)';
+        inp.style.width = '100%';
+        inp.style.margin = '0.75rem 0 1.25rem';
+        inp.oninput = (e) => {
+          const val = e.target.value.trim();
+          selectedOption = val ? { state: val, label: val, fullMatch: null } : null;
+          document.getElementById('resume-btn').disabled = !selectedOption;
+        };
+        container.appendChild(inp);
+      } else if (options.length > 8) {
         const select = document.createElement('select');
         select.className = 'option-select';
         select.innerHTML = `<option value="">-- Choose from ${options.length} matches --</option>`;
