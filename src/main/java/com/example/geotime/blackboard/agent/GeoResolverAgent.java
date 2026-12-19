@@ -29,7 +29,7 @@ public class GeoResolverAgent implements BlackboardAgent {
             Given the conversation history and current user message, output ONLY a JSON array of U.S. cities to look up.
             Format: [{"city":"<City Name>","state":"<Full U.S. State Name>"}]
             Rules:
-            1. Single city query -> 1 object in the array.
+            1. Single city query -> 1 object in the array. Set "state": "" (empty string) UNLESS the user explicitly named a state in the prompt or it is directly inherited from conversation/episodic history. Never guess a state for ambiguous cities like Springfield or Franklin.
             2. Road trip / "cities along the way" from Origin to Destination -> return 5 major highway stops in order from Origin to Destination (Origin, 3 intermediate major cities along the interstate route, Destination).
             3. Follow-up query like "what is the next city" or "same state" -> use the conversation history and prior stops to pick the next logical city along the route or in that state.
             4. Return ONLY the raw JSON array. No prose, no markdown backticks.
