@@ -12,6 +12,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -60,7 +61,7 @@ public class EpisodicMemoryPromoter implements BlackboardAgent {
         );
 
         try {
-            vectorStore.add(List.of(new Document(event.sessionId(), content, metadata)));
+            vectorStore.add(List.of(new Document(UUID.randomUUID().toString(), content, metadata)));
             log.info("[{}] Promoted session={} for userId={} to Milvus episodic memory",
                     agentName(), event.sessionId(), event.userId());
         } catch (Exception e) {
@@ -74,6 +75,7 @@ public class EpisodicMemoryPromoter implements BlackboardAgent {
         SearchRequest req = SearchRequest.builder()
                 .query(query)
                 .topK(topK)
+                .similarityThresholdAll()
                 .filterExpression("userId == '" + safeUser.replace("'", "") + "'")
                 .build();
         return vectorStore.similaritySearch(req);
