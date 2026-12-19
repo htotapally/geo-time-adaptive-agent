@@ -324,16 +324,31 @@
         }
 
         const syn = state.slots?.synthesis || {};
-        const places = syn.places || state.slots?.sightseeing?.places || [];
+        const stops = (syn.stops && syn.stops.length) ? syn.stops : (state.slots?.time?.stops || []);
+        const places = (syn.places && syn.places.length) ? syn.places : (state.slots?.sightseeing?.places || []);
         const chips = (state.contributors || []).map(c => `<span class="tag">${esc(c)}</span>`).join('');
-        const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
+        const traceUrl = `http://localhost:8233/namespaces/default/workflows/geotime-${esc(activeSessionId)}-v${init.version}`;
 
-        bubble.innerHTML = `
-          <div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="http://localhost:8233/namespaces/default/workflows/${esc(wfId)}" target="_blank">Temporal Trace ↗</a></div>
-          <div>${esc(syn.answer || 'Session state: ' + state.status)}</div>
-          ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
-          ${cards ? `<div class="places">${cards}</div>` : ''}
-        `;
+        let bodyHtml = '';
+        if (stops.length > 1) {
+          const rows = stops.map((st, idx) => {
+            const label = `${st.city}, ${st.state}`;
+            const cityPlaces = places.filter(p => (p.city || '').toLowerCase() === label.toLowerCase());
+            const links = cityPlaces.length
+              ? cityPlaces.map(p => `<a class="link" href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a>`).join('<br/>')
+              : '—';
+            return `<tr><td>#${idx + 1}</td><td><strong>${esc(label)}</strong></td><td>${esc(st.localTime)}</td><td><code>${esc(st.timeZone)}</code></td><td>${links}</td></tr>`;
+          }).join('');
+          bodyHtml = `<div style="margin-bottom:0.4rem;">Planned <strong>${stops.length}-stop route</strong> with live local times and landmarks:</div>
+            <table class="data-table"><thead><tr><th style="width:55px;">Stop</th><th>City &amp; State</th><th>Local Time</th><th>Zone</th><th>Sightseeing</th></tr></thead><tbody>${rows}</tbody></table>`;
+        } else {
+          const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
+          bodyHtml = `<div style="white-space:pre-line;">${esc(syn.answer || 'Session state: ' + state.status)}</div>
+            ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
+            ${cards ? `<div class="places">${cards}</div>` : ''}`;
+        }
+
+        bubble.innerHTML = `<div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>${bodyHtml}`;
       } catch (err) {
         bubble.innerHTML = `<span style="color:#fca5a5;">Error: ${esc(err.message)}</span>`;
       } finally { btn.disabled = false; }
