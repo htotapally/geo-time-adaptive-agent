@@ -98,6 +98,9 @@ public class BlackboardStateStore {
         }
         history.add(Map.of("role", "user", "text", query));
         nextSlots.put("chatHistory", history);
+        if (nextSlots.containsKey("geo")) nextSlots.put("priorGeo", nextSlots.get("geo"));
+        nextSlots.remove("time");
+        nextSlots.remove("sightseeing");
         nextSlots.remove("synthesis");
         return compareAndSwap(curr.version(), new BlackboardState(
                 curr.sessionId(), curr.userId(), curr.version(), "OPEN", query,

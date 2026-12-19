@@ -63,12 +63,13 @@ public class GeoResolverAgent implements BlackboardAgent {
                 .map(s -> (Map<String, Object>) s.slots().get("geo"))
                 .orElse(null);
 
-        if (existingGeo != null && isFollowUpReference(rawQuery)) {
+        String extractedCity = extractCityToken(rawQuery);
+        if (existingGeo != null && extractedCity.isBlank() && isFollowUpReference(rawQuery)) {
             publishResolved(event, existingGeo);
             return;
         }
 
-        String cityToken = extractCityToken(rawQuery);
+        String cityToken = extractedCity;
         String inheritedState = (existingGeo != null) ? String.valueOf(existingGeo.getOrDefault("state", "")) : "";
 
         if ((cityToken.isBlank() || cityToken.split("\\s+").length > 4) && episodicMemoryPromoter != null) {
@@ -129,13 +130,23 @@ public class GeoResolverAgent implements BlackboardAgent {
     }
 
     private String extractCityToken(String query) {
-        String cleaned = query.replaceAll("[?!.]", " ").replaceAll("\\s+", " ").trim();
+        String cleaned = query.replaceAll("[?!.]", " ")
+                .replaceAll("(?i)\\b(?:in the same state|same state|today|right now|please|and what.*|what are.*|local time.*)$", "")
+                .replaceAll("\\s+", " ").trim();
         Matcher matcher = Pattern.compile(
-                "(?i)\\b(?:in|to|visit|visiting|for|about)\\s+([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z]+)*)"
+                "(?i)\\b(?:about|in|to|visit|visiting|for|around|near)\\s+([a-zA-Z]{2,}(?:\\s+[a-zA-Z]{2,})?)"
         ).matcher(cleaned);
         String candidate = null;
-        while (matcher.find()) candidate = matcher.group(1).trim();
-        if (candidate != null) return candidate;
+        while (matcher.find()) {
+            String grp = matcher.group(1).trim();
+            if (!grp.equalsIgnoreCase("the") && !grp.equalsIgnoreCase("same")) {
+                candidate = grp;
+            }
+        }
+        if (candidate != null) {
+            int commaIdx = candidate.indexOf(',');
+            return (commaIdx > 0) ? candidate.substring(0, commaIdx).trim() : candidate;
+        }
         if (cleaned.split("\\s+").length <= 3) {
             int commaIdx = cleaned.indexOf(',');
             return (commaIdx > 0) ? cleaned.substring(0, commaIdx).trim() : cleaned;
