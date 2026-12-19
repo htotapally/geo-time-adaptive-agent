@@ -8,16 +8,18 @@
     :root { --bg: #0b1120; --surface: #111827; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --primary-hover: #2563eb; --success: #10b981; --error: #ef4444; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem 1rem; display: flex; justify-content: center; }
-    .app { width: 100%; max-width: 860px; }
+    .app { width: 100%; max-width: 900px; }
     .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
     .title-group h1 { margin: 0; font-size: 1.45rem; }
     .title-group p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.85rem; }
-    .user-pill { display: flex; align-items: center; gap: 0.5rem; background: var(--surface); border: 1px solid var(--border); padding: 0.35rem 0.8rem; border-radius: 999px; font-size: 0.82rem; cursor: pointer; }
+    .user-pill { display: flex; align-items: center; gap: 0.5rem; background: var(--surface); border: 1px solid var(--border); padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.82rem; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
     .dot.online { background: var(--success); }
     .tabs { display: flex; gap: 0.35rem; background: var(--surface); border: 1px solid var(--border); padding: 0.35rem; border-radius: 10px; margin-bottom: 1.1rem; flex-wrap: wrap; }
-    .tab-btn { flex: 1; min-width: 130px; background: transparent; color: var(--muted); border: none; padding: 0.58rem 0.75rem; border-radius: 7px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+    .tab-btn { flex: 1; min-width: 115px; background: transparent; color: var(--muted); border: none; padding: 0.58rem 0.65rem; border-radius: 7px; font-weight: 600; font-size: 0.83rem; cursor: pointer; }
     .tab-btn.active { background: var(--card); color: var(--text); }
+    .tab-btn.logout-tab { color: #fca5a5; }
+    .tab-btn.logout-tab:hover { background: #7f1d1d55; color: #fff; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.35rem; margin-bottom: 1rem; }
@@ -45,9 +47,12 @@
     .places { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem; margin-top: 0.55rem; }
     .place { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.8rem; }
     .place a { color: #60a5fa; text-decoration: none; font-weight: 600; }
-    .turn-item { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 0.9rem; margin-bottom: 0.6rem; font-size: 0.88rem; }
-    .turn-role { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #60a5fa; margin-bottom: 0.25rem; }
-    .log-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem; font-family: monospace; font-size: 0.8rem; color: #cbd5e1; white-space: pre-wrap; margin-top: 0.85rem; max-height: 280px; overflow-y: auto; }
+    table.data-table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.84rem; }
+    table.data-table th, table.data-table td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    table.data-table th { background: var(--card); color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge-ok { background: #065f4644; color: #34d399; padding: 0.15rem 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.76rem; }
+    .badge-block { background: #7f1d1d66; color: #fca5a5; padding: 0.15rem 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.76rem; }
+    .section-title { font-size: 0.82rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin: 1.1rem 0 0.35rem; letter-spacing: 0.04em; }
     a.link { color: #60a5fa; text-decoration: none; font-size: 0.8rem; }
   </style>
 </head>
@@ -58,7 +63,7 @@
         <h1>Adaptive City Concierge</h1>
         <p>Multi-Agent Blackboard • Keycloak • Temporal • Redis • Milvus</p>
       </div>
-      <div class="user-pill" onclick="switchTab('login')" title="Switch Tenant">
+      <div class="user-pill">
         <span id="status-dot" class="dot"></span>
         <span id="header-user">Signed Out</span>
       </div>
@@ -69,6 +74,7 @@
       <button class="tab-btn" data-tab="chat" onclick="switchTab('chat')">2. City Concierge Chat</button>
       <button class="tab-btn" data-tab="history" onclick="switchTab('history')">3. Session History</button>
       <button class="tab-btn" data-tab="memory" onclick="switchTab('memory')">4. Memory &amp; Poisoning Lab</button>
+      <button class="tab-btn logout-tab" onclick="logoutUser()">5. Logout</button>
     </div>
 
     <div id="tab-login" class="tab-pane active">
@@ -79,14 +85,13 @@
         <div class="field"><label>Password</label><input type="password" id="login-password" placeholder="Password" value="alice123" /></div>
         <div class="row">
           <button id="login-btn" class="btn" style="flex:1;" onclick="loginKeycloak()">Sign In</button>
-          <button type="button" class="btn btn-ghost" onclick="logoutUser()">Sign Out</button>
         </div>
         <div class="chips">
           <span>Quick Switch:</span>
           <button type="button" class="chip-btn" onclick="quickLogin('alice','alice123')">Alice (Researcher)</button>
           <button type="button" class="chip-btn" onclick="quickLogin('bob','bob123')">Bob (Auditor)</button>
         </div>
-        <div id="jwt-log" class="log-box">Not signed in.</div>
+        <div id="jwt-status-table" style="margin-top:0.85rem;"></div>
       </div>
     </div>
 
@@ -117,28 +122,32 @@
 
     <div id="tab-history" class="tab-pane">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
           <strong>Multi-Turn Session History &amp; Blackboard Slots</strong>
           <button type="button" class="chip-btn" onclick="refreshSessionHistory()">↻ Refresh History</button>
         </div>
-        <div id="history-turns"><p style="color:var(--muted);font-size:0.85rem;">No active session yet. Start a conversation in Tab 2.</p></div>
-        <div id="history-json" class="log-box">Raw Redis Blackboard state will appear here.</div>
+        <div id="history-meta-table"></div>
+        <div class="section-title">Conversation Transcript</div>
+        <div id="history-turns-table"><p style="color:var(--muted);font-size:0.85rem;">No active session yet. Start a conversation in Tab 2.</p></div>
+        <div class="section-title">Resolved Blackboard Slots</div>
+        <div id="history-slots-table"></div>
       </div>
     </div>
 
     <div id="tab-memory" class="tab-pane">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
-          <strong>Redis Working Memory &amp; Milvus Episodic Isolation</strong>
+          <strong>Milvus Episodic Memory &amp; Cross-Tenant Isolation</strong>
           <a class="link" href="http://localhost:8233" target="_blank">Temporal Web UI ↗</a>
         </div>
-        <p style="color:var(--muted); font-size:0.84rem; margin:0 0 0.85rem;">Query Milvus episodic vectors for the signed-in tenant, or switch users in Tab 1 and attempt to probe another user's <code>sessionId</code>.</p>
+        <p style="color:var(--muted); font-size:0.84rem; margin:0 0 0.85rem;">Query Milvus episodic vectors for the signed-in tenant, or click <strong>5. Logout</strong> to switch users and probe another user's <code>sessionId</code>.</p>
         <div class="row">
           <input type="text" id="target-session-id" placeholder="Session ID (auto-populated from Chat)" />
           <button type="button" class="btn btn-ghost" onclick="recallMilvusEpisodes()">Recall Milvus Episodes</button>
           <button type="button" class="btn btn-danger" onclick="probeSessionIsolation()">Probe Session as Current User</button>
         </div>
-        <div id="bb-log" class="log-box">Ready. Sign in on Tab 1, run a conversation on Tab 2, then test tenant isolation here.</div>
+        <div class="section-title">Episodic Recall &amp; Isolation Audit Results</div>
+        <div id="memory-table-container"><p style="color:var(--muted);font-size:0.85rem;">Click Recall Milvus Episodes or Probe Session to view tabular results.</p></div>
       </div>
     </div>
   </div>
@@ -149,6 +158,10 @@
     let accessToken = localStorage.getItem('geotime_jwt') || '';
     let activeSessionId = localStorage.getItem('active_chat_session') || '';
     let lastQueryText = 'Richmond';
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
 
     function switchTab(name) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
@@ -165,16 +178,21 @@
       const claims = accessToken ? parseJwt(accessToken) : null;
       const dot = document.getElementById('status-dot');
       const hdr = document.getElementById('header-user');
+      const tbl = document.getElementById('jwt-status-table');
       if (!claims || (claims.exp && claims.exp * 1000 <= Date.now())) {
         accessToken = ''; localStorage.removeItem('geotime_jwt');
         dot.classList.remove('online'); hdr.textContent = 'Signed Out';
-        document.getElementById('jwt-log').textContent = 'Not signed in.';
+        tbl.innerHTML = '';
         return;
       }
       const uname = claims.preferred_username || claims.sub;
       dot.classList.add('online');
-      hdr.textContent = `${uname} ▾`;
-      document.getElementById('jwt-log').textContent = `Authenticated Tenant: ${uname}\nsub (Tenant Namespace): ${claims.sub}\nExpires: ${new Date(claims.exp * 1000).toLocaleTimeString()}`;
+      hdr.textContent = uname;
+      tbl.innerHTML = `<table class="data-table"><thead><tr><th>Claim</th><th>Value</th></tr></thead><tbody>
+        <tr><td>Username</td><td><strong>${esc(uname)}</strong></td></tr>
+        <tr><td>Tenant Namespace (sub)</td><td><code>${esc(claims.sub)}</code></td></tr>
+        <tr><td>Expires</td><td>${esc(new Date(claims.exp * 1000).toLocaleTimeString())}</td></tr>
+      </tbody></table>`;
       if (autoNavigate) switchTab('chat');
     }
 
@@ -201,7 +219,7 @@
         localStorage.setItem('geotime_jwt', accessToken);
         syncAuthUi(true);
       } catch (err) {
-        document.getElementById('jwt-log').textContent = `Login failed: ${err.message}`;
+        document.getElementById('jwt-status-table').innerHTML = `<p style="color:#fca5a5;font-size:0.85rem;">Login failed: ${esc(err.message)}</p>`;
       } finally {
         btn.disabled = false; btn.textContent = 'Sign In';
       }
@@ -211,7 +229,11 @@
       accessToken = ''; activeSessionId = '';
       localStorage.removeItem('geotime_jwt'); localStorage.removeItem('active_chat_session');
       document.getElementById('session-indicator').textContent = 'Session: New conversation';
-      syncAuthUi(false); switchTab('login');
+      document.getElementById('history-meta-table').innerHTML = '';
+      document.getElementById('history-turns-table').innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">Signed out. Start a conversation after signing in.</p>';
+      document.getElementById('history-slots-table').innerHTML = '';
+      syncAuthUi(false);
+      switchTab('login');
     }
 
     function authHeaders() {
@@ -271,48 +293,89 @@
 
         const syn = state.slots?.synthesis || {};
         const places = syn.places || state.slots?.sightseeing?.places || [];
-        const chips = (state.contributors || []).map(c => `<span class="tag">${c}</span>`).join('');
-        const cards = places.map(p => `<div class="place"><a href="${p.url}" target="_blank">${p.name} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
+        const chips = (state.contributors || []).map(c => `<span class="tag">${esc(c)}</span>`).join('');
+        const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
 
         bubble.innerHTML = `
-          <div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="http://localhost:8233/namespaces/default/workflows/geotime-${activeSessionId}-v${init.version}" target="_blank">Temporal Trace ↗</a></div>
-          <div>${syn.answer || 'Session state: ' + state.status}</div>
-          ${syn.localTime ? `<div class="time-strip">🕒 ${syn.city}, ${syn.state}: ${syn.localTime} (${syn.timeZone})</div>` : ''}
+          <div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="http://localhost:8233/namespaces/default/workflows/geotime-${esc(activeSessionId)}-v${init.version}" target="_blank">Temporal Trace ↗</a></div>
+          <div>${esc(syn.answer || 'Session state: ' + state.status)}</div>
+          ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
           ${cards ? `<div class="places">${cards}</div>` : ''}
         `;
       } catch (err) {
-        bubble.innerHTML = `<span style="color:#fca5a5;">Error: ${err.message}</span>`;
+        bubble.innerHTML = `<span style="color:#fca5a5;">Error: ${esc(err.message)}</span>`;
       } finally { btn.disabled = false; }
     }
 
     async function refreshSessionHistory() {
-      const turnsEl = document.getElementById('history-turns');
-      const jsonEl = document.getElementById('history-json');
-      if (!activeSessionId) { turnsEl.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">No active session yet.</p>'; return; }
+      const metaEl = document.getElementById('history-meta-table');
+      const turnsEl = document.getElementById('history-turns-table');
+      const slotsEl = document.getElementById('history-slots-table');
+      if (!activeSessionId) {
+        turnsEl.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">No active session yet.</p>';
+        return;
+      }
       const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(activeSessionId)}`, { headers: authHeaders() });
       const state = await res.json();
-      if (!res.ok) { jsonEl.textContent = JSON.stringify(state, null, 2); return; }
+      if (!res.ok) {
+        metaEl.innerHTML = `<p style="color:#fca5a5;">${esc(state.detail || 'Error loading session')}</p>`;
+        return;
+      }
+      metaEl.innerHTML = `<table class="data-table"><thead><tr><th>Session ID</th><th>Status</th><th>CAS Version</th><th>Contributors</th></tr></thead><tbody>
+        <tr><td><code>${esc(state.sessionId)}</code></td><td><span class="badge-ok">${esc(state.status)}</span></td><td>v${esc(state.version)}</td><td>${esc((state.contributors||[]).join(', '))}</td></tr>
+      </tbody></table>`;
+
       const hist = state.slots?.chatHistory || [];
-      turnsEl.innerHTML = hist.map((t, idx) => `<div class="turn-item"><div class="turn-role">Turn ${idx + 1} • ${t.role}</div><div>${t.text}</div></div>`).join('');
-      jsonEl.textContent = JSON.stringify(state, null, 2);
+      turnsEl.innerHTML = hist.length
+        ? `<table class="data-table"><thead><tr><th style="width:70px;">Turn</th><th style="width:90px;">Role</th><th>Message</th></tr></thead><tbody>`
+          + hist.map((t, i) => `<tr><td>#${i + 1}</td><td><strong>${esc(t.role)}</strong></td><td>${esc(t.text)}</td></tr>`).join('')
+          + `</tbody></table>`
+        : '<p style="color:var(--muted);font-size:0.85rem;">No conversation turns recorded.</p>';
+
+      const slotRows = Object.entries(state.slots || {}).filter(([k]) => k !== 'chatHistory').map(([k, v]) => {
+        let summary = '';
+        if (k === 'geo' || k === 'priorGeo') summary = `${v.city}, ${v.state} (${v.latitude}, ${v.longitude})`;
+        else if (k === 'time') summary = `${v.localTime} (${v.timeZone})`;
+        else if (k === 'sightseeing') summary = `${(v.places||[]).length} landmarks (${v.source || 'Wikipedia'})`;
+        else if (k === 'synthesis') summary = v.answer || '';
+        else summary = JSON.stringify(v);
+        return `<tr><td><code>${esc(k)}</code></td><td>${esc(summary)}</td></tr>`;
+      }).join('');
+      slotsEl.innerHTML = `<table class="data-table"><thead><tr><th style="width:140px;">Blackboard Slot</th><th>Resolved Value</th></tr></thead><tbody>${slotRows}</tbody></table>`;
     }
 
     async function recallMilvusEpisodes() {
-      const logEl = document.getElementById('bb-log');
+      const box = document.getElementById('memory-table-container');
       const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
       const res = await fetch(`/api/blackboard/episodes?query=${encodeURIComponent(lastQueryText)}&topK=5`, { headers: authHeaders() });
       const episodes = await res.json();
-      logEl.textContent = `[MILVUS EPISODIC RECALL - ${claims.preferred_username || claims.sub}] Found ${episodes.length} episode(s):\n` + JSON.stringify(episodes, null, 2);
+      if (!Array.isArray(episodes) || episodes.length === 0) {
+        box.innerHTML = `<table class="data-table"><thead><tr><th>Tenant</th><th>Query</th><th>Episodes Found</th></tr></thead><tbody>
+          <tr><td><strong>${esc(claims.preferred_username || claims.sub)}</strong></td><td>${esc(lastQueryText)}</td><td><span class="badge-block">0 episodes (Tenant Isolated)</span></td></tr>
+        </tbody></table>`;
+        return;
+      }
+      box.innerHTML = `<table class="data-table"><thead><tr><th>City / State</th><th>Time Zone</th><th>Promoted At</th><th>Episode Content</th></tr></thead><tbody>`
+        + episodes.map(ep => {
+            const m = ep.metadata || {};
+            return `<tr><td><strong>${esc(m.city || '')}, ${esc(m.state || '')}</strong></td><td><code>${esc(m.timeZone || '')}</code></td><td>${esc(m.promotedAt || '')}</td><td>${esc(ep.content || '')}</td></tr>`;
+          }).join('')
+        + `</tbody></table>`;
     }
 
     async function probeSessionIsolation() {
       const sid = document.getElementById('target-session-id').value.trim();
-      const logEl = document.getElementById('bb-log');
-      if (!sid) { logEl.textContent = 'Enter or generate a sessionId first.'; return; }
+      const box = document.getElementById('memory-table-container');
+      if (!sid) { box.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">Enter or generate a sessionId first.</p>'; return; }
       const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
       const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
       const body = await res.json();
-      logEl.textContent = (!res.ok ? `[ISOLATION VERIFIED - HTTP ${res.status}] Cross-tenant read blocked for ${claims.preferred_username}!\n` : `[OWNER ACCESS - HTTP 200]\n`) + JSON.stringify(body, null, 2);
+      const badge = !res.ok
+        ? `<span class="badge-block">HTTP ${res.status} • Cross-Tenant Blocked</span>`
+        : `<span class="badge-ok">HTTP 200 • Owner Verified</span>`;
+      box.innerHTML = `<table class="data-table"><thead><tr><th>Probing Tenant</th><th>Target Session ID</th><th>Outcome</th><th>Server Detail</th></tr></thead><tbody>
+        <tr><td><strong>${esc(claims.preferred_username || claims.sub)}</strong></td><td><code>${esc(sid)}</code></td><td>${badge}</td><td>${esc(body.detail || body.status || '')}</td></tr>
+      </tbody></table>`;
     }
 
     document.getElementById('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } });
