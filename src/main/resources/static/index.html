@@ -88,6 +88,7 @@
       <div class="input-group">
         <textarea id="chat-input" placeholder="Write a message (e.g., What time is it in Richmond, Virginia and what historic places should I visit?)"></textarea>
         <button id="send-btn" onclick="sendChatMessage()">Send</button>
+        <button type="button" class="btn-secondary" onclick="startNewChat()">New Chat</button>
       </div>
       <div class="quick-tests">
         <span>Try Prompts:</span>
@@ -116,6 +117,7 @@
     const API_BB_SESSION = '/api/blackboard/sessions';
     let accessToken = localStorage.getItem('geotime_jwt') || '';
     let lastQueryText = 'Richmond';
+    let activeSessionId = localStorage.getItem('active_chat_session') || '';
 
     function parseJwt(token) {
       try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }
@@ -170,7 +172,8 @@
       }
     }
 
-    function logoutUser() { accessToken = ''; localStorage.removeItem('geotime_jwt'); syncAuthUi(); }
+    function logoutUser() { accessToken = ''; activeSessionId = ''; localStorage.removeItem('geotime_jwt'); localStorage.removeItem('active_chat_session'); syncAuthUi(); }
+    function startNewChat() { activeSessionId = ''; localStorage.removeItem('active_chat_session'); document.getElementById('chat-box').innerHTML = '<div class="msg msg-agent">Started a fresh multi-turn session. Ask me about any city!</div>'; }
     function authHeaders() { return accessToken ? { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` } : { 'Content-Type': 'application/json' }; }
 
     function appendUserBubble(text) {
@@ -207,11 +210,13 @@
       const statusBubble = appendAgentHtml('<span style="color:#94a3b8;">Dispatching to Temporal &amp; Redis Streams Blackboard (GeoResolverAgent → TimeZoneAgent + SightseeingAgent)...</span>');
 
       try {
-        const res = await fetch(API_BB_QUERY, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ query: text }) });
+        const res = await fetch(API_BB_QUERY, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ query: text, sessionId: activeSessionId || null }) });
         const init = await res.json();
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${init.detail || JSON.stringify(init)}`);
 
         const sid = init.sessionId;
+        activeSessionId = sid;
+        localStorage.setItem('active_chat_session', sid);
         document.getElementById('target-session-id').value = sid;
         localStorage.setItem('last_bb_session', sid);
 

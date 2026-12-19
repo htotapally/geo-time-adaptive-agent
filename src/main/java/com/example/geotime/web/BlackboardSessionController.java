@@ -52,13 +52,13 @@ public class BlackboardSessionController {
                 ? request.sessionId().trim()
                 : "bb-" + UUID.randomUUID();
 
-        BlackboardState initial = stateStore.initialize(user.userId(), sessionId, request.query().trim());
+        BlackboardState initial = stateStore.initializeOrAppendTurn(user.userId(), sessionId, request.query().trim());
 
         GeoTimeBlackboardWorkflow workflow = workflowClient.newWorkflowStub(
                 GeoTimeBlackboardWorkflow.class,
                 WorkflowOptions.newBuilder()
                         .setTaskQueue(TemporalWorkerConfig.TASK_QUEUE)
-                        .setWorkflowId("geotime-" + sessionId)
+                        .setWorkflowId("geotime-" + sessionId + "-v" + initial.version())
                         .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY)
                         .build()
         );

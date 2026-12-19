@@ -77,6 +77,34 @@ public class BlackboardStateStore {
         return compareAndSwap(0L, BlackboardState.initial(sessionId, userId, query));
     }
 
+    public BlackboardState initializeOrAppendTurn(String userId, String sessionId, String query) {
+        Optional<BlackboardState> existing = load(userId, sessionId);
+        if (existing.isEmpty()) {
+            Map<String, Object> initialSlots = Map.of("chatHistory", List.of(Map.of("role", "user", "text", query)));
+            BlackboardState base = BlackboardState.initial(sessionId, userId, query);
+            return compareAndSwap(0L, new BlackboardState(
+                    base.sessionId(), base.userId(), 0L, "OPEN", query, initialSlots, List.of(), base.updatedAt()
+            ));
+        }
+        BlackboardState curr = existing.get();
+        Map<String, Object> nextSlots = new LinkedHashMap<>(curr.slots());
+        List<Map<String, String>> history = new ArrayList<>();
+        if (nextSlots.get("chatHistory") instanceof List<?> rawHist) {
+            for (Object item : rawHist) {
+                if (item instanceof Map<?, ?> m) {
+                    history.add(Map.of("role", String.valueOf(m.get("role")), "text", String.valueOf(m.get("text"))));
+                }
+            }
+        }
+        history.add(Map.of("role", "user", "text", query));
+        nextSlots.put("chatHistory", history);
+        nextSlots.remove("synthesis");
+        return compareAndSwap(curr.version(), new BlackboardState(
+                curr.sessionId(), curr.userId(), curr.version(), "OPEN", query,
+                nextSlots, curr.contributors(), Instant.now()
+        ));
+    }
+
     public BlackboardState compareAndSwap(long expectedVersion, BlackboardState nextState) {
         try {
             String slotsJson = objectMapper.writeValueAsString(nextState.slots());
