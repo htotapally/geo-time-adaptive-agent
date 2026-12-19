@@ -122,8 +122,9 @@ public class GeoResolverAgent implements BlackboardAgent {
                         return;
                     }
                 }
+                final String effectiveStateHint = stateHint;
                 LocationMatch m = matches.stream()
-                        .filter(x -> !stateHint.isBlank() && x.state().equalsIgnoreCase(stateHint))
+                        .filter(x -> !effectiveStateHint.isBlank() && x.state().equalsIgnoreCase(effectiveStateHint))
                         .findFirst()
                         .orElse(matches.getFirst());
                 resolvedCities.add(Map.of("city", m.city(), "county", m.county(), "state", m.state(), "latitude", m.latitude(), "longitude", m.longitude()));
