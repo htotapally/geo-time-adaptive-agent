@@ -54,6 +54,11 @@
     .badge-ok { background: #065f4644; color: #34d399; padding: 0.15rem 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.76rem; }
     .badge-block { background: #7f1d1d66; color: #fca5a5; padding: 0.15rem 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.76rem; }
     .section-title { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin: 1.1rem 0 0.35rem; letter-spacing: 0.04em; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1rem; z-index: 100; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 480px; padding: 1.4rem; box-shadow: 0 20px 45px rgba(0,0,0,0.65); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .modal-list { max-height: 290px; overflow-y: auto; margin: 0.75rem 0 1rem; padding-right: 0.25rem; }
   </style>
 </head>
 <body>
@@ -172,6 +177,22 @@
         </div>
         <div class="section-title">Security Audit Log</div>
         <div id="poison-table-container"><p style="color:var(--muted);font-size:0.85rem;">No isolation probes executed yet.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HITL Disambiguation Modal Dialog -->
+  <div id="disambig-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong style="font-size:1.05rem;">Select Matching U.S. State</strong>
+        <button type="button" class="chip-btn" onclick="closeDisambigModal()">✕</button>
+      </div>
+      <div id="modal-subtitle" style="color:var(--muted);font-size:0.84rem;">Multiple states match this city. Choose one to resume the Temporal workflow:</div>
+      <div id="modal-radio-list" class="modal-list"></div>
+      <div class="row">
+        <button type="button" class="btn btn-ghost" onclick="closeDisambigModal()">Cancel</button>
+        <button type="button" id="modal-confirm-btn" class="btn" style="flex:1;" disabled onclick="submitModalDisambiguation()">Confirm State &amp; Continue</button>
       </div>
     </div>
   </div>
@@ -335,16 +356,8 @@
         if (state.status === 'NEEDS_DISAMBIGUATION') {
           const candidates = state.slots?.disambiguation?.candidates || [];
           const cityLabel = state.slots?.disambiguation?.city || 'this city';
-          const groupName = `disambig-${Date.now()}`;
-          window._pendingCandidates = candidates;
-          const radios = candidates.map((c, idx) => `
-            <label style="display:flex;align-items:center;gap:0.55rem;padding:0.45rem 0.65rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:0.4rem;cursor:pointer;">
-              <input type="radio" name="${groupName}" value="${idx}" style="width:auto;min-width:auto;" onchange="document.getElementById('confirm-${groupName}').disabled=false" />
-              <span><strong>${esc(c.city)}, ${esc(c.state)}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${esc(c.county || 'U.S.')})</span></span>
-            </label>`).join('');
-          bodyHtml = `<div style="margin-bottom:0.5rem;">Multiple U.S. states match <strong>${esc(cityLabel)}</strong>. Please choose which state you meant:</div>
-            <div id="group-${groupName}">${radios}</div>
-            <button id="confirm-${groupName}" class="btn" style="margin-top:0.4rem;" disabled onclick="submitDisambiguation('${groupName}', '${esc(activeSessionId)}', '${esc(traceUrl)}')">Confirm State &amp; Continue</button>`;
+          openDisambigModal(cityLabel, candidates, activeSessionId, traceUrl, bubble);
+          return;
         } else if (stops.length > 1) {
           const rows = stops.map((st, idx) => {
             const label = `${st.city}, ${st.state}`;
@@ -368,21 +381,49 @@
         bubble.innerHTML = `<span style="color:#fca5a5;">Error: ${esc(err.message)}</span>`;
       } finally { btn.disabled = false; }
     }
-    async function submitDisambiguation(groupName, sid, traceUrl) {
-      const checked = document.querySelector(`input[name="${groupName}"]:checked`);
+    let _modalCtx = null;
+
+    function openDisambigModal(cityLabel, candidates, sid, traceUrl, bubble) {
+      _modalCtx = { candidates, sid, traceUrl, bubble };
+      document.getElementById('modal-subtitle').innerHTML = `Multiple U.S. states match <strong>${esc(cityLabel)}</strong>. Select one to signal the paused Temporal workflow:`;
+      const confirmBtn = document.getElementById('modal-confirm-btn');
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Confirm State & Continue';
+      document.getElementById('modal-radio-list').innerHTML = candidates.map((c, idx) => `
+        <label style="display:flex;align-items:center;gap:0.6rem;padding:0.55rem 0.75rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:0.45rem;cursor:pointer;">
+          <input type="radio" name="modal-state-radio" value="${idx}" style="width:auto;min-width:auto;" onchange="document.getElementById('modal-confirm-btn').disabled=false" />
+          <span><strong>${esc(c.city)}, ${esc(c.state)}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${esc(c.county || 'U.S.')})</span></span>
+        </label>`).join('');
+      bubble.innerHTML = `<div class="agent-tags"><span class="tag">GeoResolverAgent</span><span class="tag">Temporal HITL Pause</span><a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>
+        <div style="color:#fbbf24;">⏸ Paused for state disambiguation on <strong>${esc(cityLabel)}</strong>... <button type="button" class="chip-btn" style="margin-left:0.5rem;" onclick="document.getElementById('disambig-modal').classList.add('open')">Re-open Picker</button></div>`;
+      document.getElementById('disambig-modal').classList.add('open');
+    }
+
+    function closeDisambigModal() {
+      document.getElementById('disambig-modal').classList.remove('open');
+    }
+
+    async function submitModalDisambiguation() {
+      if (!_modalCtx) return;
+      const checked = document.querySelector('input[name="modal-state-radio"]:checked');
       if (!checked) return;
-      const chosen = (window._pendingCandidates || [])[Number(checked.value)];
-      if (!chosen) return;
-      const btn = document.getElementById(`confirm-${groupName}`);
-      btn.disabled = true; btn.textContent = 'Signaling Temporal Workflow...';
+      const chosen = _modalCtx.candidates[Number(checked.value)];
+      const { sid, traceUrl, bubble } = _modalCtx;
+      const btn = document.getElementById('modal-confirm-btn');
+      btn.disabled = true; btn.textContent = 'Signaling Temporal...';
 
       const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}/disambiguate`, {
         method: 'POST', headers: authHeaders(), body: JSON.stringify(chosen)
       });
       if (!res.ok) {
-        btn.textContent = `Signal failed (HTTP ${res.status})`;
+        const err = await res.text();
+        btn.textContent = `Failed (HTTP ${res.status})`;
+        bubble.innerHTML = `<span style="color:#fca5a5;">Signal failed (HTTP ${res.status}): ${esc(err)}</span>`;
         return;
       }
+
+      closeDisambigModal();
+      bubble.innerHTML = `<span style="color:#94a3b8;">Resumed Temporal workflow with <strong>${esc(chosen.city)}, ${esc(chosen.state)}</strong>...</span>`;
 
       let state = null;
       for (let i = 0; i < 30; i++) {
@@ -398,7 +439,6 @@
       const places = syn.places || state.slots?.sightseeing?.places || [];
       const chips = (state.contributors || []).map(c => `<span class="tag">${esc(c)}</span>`).join('');
       const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
-      const bubble = btn.closest('.bubble');
       bubble.innerHTML = `<div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>
         <div style="white-space:pre-line;">${esc(syn.answer || '')}</div>
         ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
