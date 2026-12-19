@@ -46,34 +46,39 @@ public class SightseeingAgent implements BlackboardAgent {
     }
 
     @Override
-    public String agentName() {
-        return "SightseeingAgent";
-    }
+    public String agentName() { return "SightseeingAgent"; }
 
     @Override
-    public boolean supportsEventType(String eventType) {
-        return GeoResolverAgent.EVENT_GEO_RESOLVED.equals(eventType);
-    }
+    public boolean supportsEventType(String eventType) { return GeoResolverAgent.EVENT_GEO_RESOLVED.equals(eventType); }
 
     @Override
+    @SuppressWarnings("unchecked")
     public void onEvent(BlackboardEvent event) {
-        String city = String.valueOf(event.payload().getOrDefault("city", "Richmond"));
-        String state = String.valueOf(event.payload().getOrDefault("state", "Virginia"));
-        double lat = ((Number) event.payload().getOrDefault("latitude", 37.5407)).doubleValue();
-        double lon = ((Number) event.payload().getOrDefault("longitude", -77.4360)).doubleValue();
+        List<Map<String, Object>> cities = (List<Map<String, Object>>) event.payload().get("cities");
+        if (cities == null || cities.isEmpty()) {
+            cities = List.of(event.payload());
+        }
 
-        List<Map<String, String>> places = fetchPublicLandmarks(city, state, lat, lon);
+        List<Map<String, String>> allPlaces = new ArrayList<>();
+        for (Map<String, Object> c : cities) {
+            String city = String.valueOf(c.getOrDefault("city", "Richmond"));
+            String state = String.valueOf(c.getOrDefault("state", "Virginia"));
+            double lat = ((Number) c.getOrDefault("latitude", 37.5407)).doubleValue();
+            double lon = ((Number) c.getOrDefault("longitude", -77.4360)).doubleValue();
+            allPlaces.addAll(fetchPublicLandmarks(city, state, lat, lon));
+        }
+
         Map<String, Object> slot = Map.of(
                 "source", "Public Wikipedia Geosearch Agent",
-                "places", places
+                "places", allPlaces
         );
 
         stateStore.mergeSlotWithRetry(
                 event.userId(), event.sessionId(), agentName(), "sightseeing", slot, s -> s
         );
 
-        log.info("[{}] Found {} sightseeing places for {}, {} (session={})",
-                agentName(), places.size(), city, state, event.sessionId());
+        log.info("[{}] Found {} landmarks across {} stop(s) (session={})",
+                agentName(), allPlaces.size(), cities.size(), event.sessionId());
 
         streamBus.publish(BlackboardEvent.of(
                 event.sessionId(), event.userId(), EVENT_SIGHTSEEING_RESOLVED,
@@ -83,7 +88,7 @@ public class SightseeingAgent implements BlackboardAgent {
 
     private List<Map<String, String>> fetchPublicLandmarks(String city, String state, double lat, double lon) {
         try {
-            String url = String.format("https://wikipedia.org|%f&gsradius=10000&gslimit=5&format=json", lat, lon);
+            String url = String.format("https://wikipedia.org", lat, lon);
             String body = restClient.get().uri(url).retrieve().body(String.class);
             JsonNode root = objectMapper.readTree(body);
             JsonNode items = root.path("query").path("geosearch");
@@ -94,6 +99,7 @@ public class SightseeingAgent implements BlackboardAgent {
                     int dist = item.path("dist").asInt(0);
                     if (!title.isBlank()) {
                         results.add(Map.of(
+                                "city", city + ", " + state,
                                 "name", title,
                                 "distanceMeters", String.valueOf(dist),
                                 "url", "https://wikipedia.org" + title.replace(" ", "_")
@@ -101,13 +107,12 @@ public class SightseeingAgent implements BlackboardAgent {
                     }
                 }
             }
-            if (!results.isEmpty()) return results;
+            if (!results.isEmpty()) return results.subList(0, Math.min(2, results.size()));
         } catch (Exception e) {
-            log.warn("[{}] Public Wikipedia geosearch fallback for {}: {}", agentName(), city, e.getMessage());
+            log.warn("[{}] Wikipedia fallback for {}: {}", agentName(), city, e.getMessage());
         }
         return List.of(
-                Map.of("name", city + " Historic Downtown District", "distanceMeters", "500", "url", "https://wikipedia.org" + city.replace(" ", "_")),
-                Map.of("name", state + " State Capitol & Civic Center", "distanceMeters", "1200", "url", "https://wikipedia.org" + state.replace(" ", "_"))
+                Map.of("city", city + ", " + state, "name", city + " Historic Downtown", "distanceMeters", "500", "url", "https://wikipedia.org" + city.replace(" ", "_"))
         );
     }
 }
