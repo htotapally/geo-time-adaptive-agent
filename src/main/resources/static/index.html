@@ -312,10 +312,10 @@
         localStorage.setItem('temporal_runs', JSON.stringify(temporalRuns.slice(0, 25)));
 
         let state = init;
-        for (let i = 0; i < 20; i++) {
-          await new Promise(r => setTimeout(r, 350));
+        for (let i = 0; i < 35; i++) {
+          await new Promise(r => setTimeout(r, 400));
           const poll = await fetch(`${API_BB_SESSION}/${encodeURIComponent(activeSessionId)}`, { headers: authHeaders() });
-          if (poll.ok) { state = await poll.json(); if (state.status === 'RESOLVED') break; }
+          if (poll.ok) { state = await poll.json(); if (state.status === 'RESOLVED' && state.slots?.synthesis?.answer) break; }
         }
         if (temporalRuns[0] && temporalRuns[0].wfId === wfId) {
           temporalRuns[0].status = state.status;

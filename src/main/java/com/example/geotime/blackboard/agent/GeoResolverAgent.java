@@ -72,6 +72,7 @@ public class GeoResolverAgent implements BlackboardAgent {
     public void onEvent(BlackboardEvent event) {
         String rawQuery = String.valueOf(event.payload().getOrDefault("query", "")).trim();
         Optional<BlackboardState> stateOpt = stateStore.load(event.userId(), event.sessionId());
+        if (stateOpt.isEmpty()) return;
         Map<String, Object> slots = stateOpt.map(BlackboardState::slots).orElse(Map.of());
         Map<String, Object> priorGeo = (Map<String, Object>) slots.getOrDefault("priorGeo", slots.get("geo"));
         List<Map<String, String>> chatHistory = (List<Map<String, String>>) slots.getOrDefault("chatHistory", List.of());
