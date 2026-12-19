@@ -1,5 +1,6 @@
 package com.example.geotime.web;
 
+import com.example.geotime.blackboard.memory.EpisodicMemoryPromoter;
 import com.example.geotime.blackboard.model.BlackboardState;
 import com.example.geotime.blackboard.store.BlackboardStateStore;
 import com.example.geotime.security.CurrentUserProvider;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,19 +23,23 @@ import java.util.UUID;
 public class BlackboardSessionController {
 
     public record BlackboardQueryRequest(String query, String sessionId) {}
+    public record EpisodeDto(String id, String content, Map<String, Object> metadata) {}
 
     private final BlackboardStateStore stateStore;
     private final CurrentUserProvider currentUserProvider;
     private final WorkflowClient workflowClient;
+    private final EpisodicMemoryPromoter episodicMemoryPromoter;
 
     public BlackboardSessionController(
             BlackboardStateStore stateStore,
             CurrentUserProvider currentUserProvider,
-            WorkflowClient workflowClient
+            WorkflowClient workflowClient,
+            EpisodicMemoryPromoter episodicMemoryPromoter
     ) {
         this.stateStore = stateStore;
         this.currentUserProvider = currentUserProvider;
         this.workflowClient = workflowClient;
+        this.episodicMemoryPromoter = episodicMemoryPromoter;
     }
 
     @PostMapping("/query")
@@ -69,11 +75,26 @@ public class BlackboardSessionController {
                 .orElseThrow(() -> new IllegalArgumentException("Blackboard session not found: " + sessionId));
     }
 
+    @GetMapping("/episodes")
+    public ResponseEntity<List<EpisodeDto>> recallEpisodes(
+            @RequestParam(defaultValue = "Richmond") String query,
+            @RequestParam(defaultValue = "5") int topK
+    ) {
+        UserContext user = currentUserProvider.currentUser();
+        List<EpisodeDto> episodes = episodicMemoryPromoter.recallForUser(user.userId(), query, topK).stream()
+                .map(doc -> new EpisodeDto(doc.getId(), doc.getText(), doc.getMetadata()))
+                .toList();
+        return ResponseEntity.ok(episodes);
+    }
+
     @PostMapping("/sessions/{sessionId}/disambiguate")
     public ResponseEntity<Map<String, String>> disambiguate(
             @PathVariable String sessionId,
             @RequestBody Map<String, Object> chosenLocation
     ) {
+        UserContext user = currentUserProvider.currentUser();
+        stateStore.load(user.userId(), sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Blackboard session not found for tenant: " + sessionId));
         GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(
                 GeoTimeBlackboardWorkflow.class, "geotime-" + sessionId);
         stub.selectDisambiguatedLocation(chosenLocation);

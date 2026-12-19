@@ -114,6 +114,7 @@
       <div class="input-group" style="margin-bottom:0.65rem;">
         <input type="text" id="bb-query-input" value="What time is it in Richmond, Virginia?" placeholder="Query for Redis/Temporal Blackboard" />
         <button onclick="runBlackboardSession()">Run Blackboard</button>
+        <button type="button" class="btn-secondary" onclick="recallMilvusEpisodes()">Recall Milvus Episodes</button>
       </div>
       <div class="input-group">
         <input type="text" id="target-session-id" placeholder="Saved sessionId (auto-filled after run)" />
@@ -242,6 +243,21 @@
         const finalState = await pollRes.json();
         logEl.textContent = `Temporal UI: http://localhost:8233/namespaces/default/workflows/geotime-${sid}\n` + JSON.stringify(finalState, null, 2);
       } catch (err) { logEl.textContent = `Error: ${err.message}`; }
+    }
+
+    async function recallMilvusEpisodes() {
+      const q = document.getElementById('bb-query-input').value.trim() || 'Richmond';
+      const logEl = document.getElementById('bb-log');
+      const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
+      logEl.textContent = `Querying Milvus episodic memory (filter: userId == '${claims.sub || 'anonymous'}') for "${q}"...`;
+      try {
+        const res = await fetch(`/api/blackboard/episodes?query=${encodeURIComponent(q)}&topK=5`, { headers: authHeaders() });
+        const episodes = await res.json();
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(episodes)}`);
+        logEl.textContent = `[MILVUS EPISODIC RECALL - Tenant: ${claims.preferred_username || claims.sub}] Found ${episodes.length} episode(s):\n` + JSON.stringify(episodes, null, 2);
+      } catch (err) {
+        logEl.textContent = `Milvus recall note: ${err.message}`;
+      }
     }
 
     async function probeSessionIsolation() {
