@@ -80,9 +80,20 @@ public class GeoResolverAgent implements BlackboardAgent {
         List<Map<String, String>> plannedStops = extractCitiesWithLlm(rawQuery, priorGeo, chatHistory);
         List<Map<String, Object>> resolvedCities = new ArrayList<>();
 
+        String lowerQuery = rawQuery.toLowerCase();
+        String priorState = priorGeo != null ? String.valueOf(priorGeo.getOrDefault("state", "")).toLowerCase() : "";
+        String episodicText = String.join(" ", recalledEpisodes).toLowerCase();
         for (Map<String, String> stop : plannedStops) {
             String city = stop.getOrDefault("city", "").trim();
             String stateHint = stop.getOrDefault("state", "").trim();
+            if (plannedStops.size() == 1 && !stateHint.isBlank()) {
+                String stLower = stateHint.toLowerCase();
+                boolean explicitlyNamed = lowerQuery.contains(stLower);
+                boolean inMemory = (!priorState.isBlank() && priorState.equals(stLower)) || episodicText.contains(stLower);
+                if (!explicitlyNamed && !inMemory) {
+                    stateHint = "";
+                }
+            }
             if (city.isBlank()) continue;
             List<LocationMatch> matches = geoTimeTools.lookupLocation(city);
             if (!matches.isEmpty()) {
