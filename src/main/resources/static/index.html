@@ -298,8 +298,10 @@
           method: 'POST', headers: authHeaders(),
           body: JSON.stringify({ query: text, sessionId: activeSessionId || null })
         });
-        const init = await res.json();
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${init.detail || JSON.stringify(init)}`);
+        if (res.status === 401) { logoutUser(); throw new Error('Keycloak JWT expired (15m TTL) — please sign in again.'); }
+        const rawInit = await res.text();
+        const init = rawInit ? JSON.parse(rawInit) : {};
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${init.detail || rawInit || 'Request failed'}`);
 
         activeSessionId = init.sessionId;
         localStorage.setItem('active_chat_session', activeSessionId);
