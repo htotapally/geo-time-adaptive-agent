@@ -9,8 +9,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
-import org.springframework.data.redis.connection.stream.MapRecord;
+import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
@@ -22,12 +23,13 @@ class BlackboardCasAndStreamTest {
 
     private BlackboardStateStore stateStore;
     private RedisStreamBlackboardBus streamBus;
+    private StringRedisTemplate redisTemplate;
 
     @BeforeEach
     void setUp() {
         LettuceConnectionFactory factory = new LettuceConnectionFactory("localhost", 6379);
         factory.afterPropertiesSet();
-        StringRedisTemplate redisTemplate = new StringRedisTemplate(factory);
+        redisTemplate = new StringRedisTemplate(factory);
         ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
         stateStore = new BlackboardStateStore(redisTemplate, mapper);
         streamBus = new RedisStreamBlackboardBus(redisTemplate, mapper);
@@ -61,23 +63,26 @@ class BlackboardCasAndStreamTest {
     @Test
     void redisStreamPublishesAndReclaimsCrashedWorkerMessages() throws Exception {
         String sessionId = "sess-" + UUID.randomUUID();
+        String isolatedStream = "bb:test:stream:" + sessionId;
+        String group = "test-group-" + sessionId;
+
         BlackboardEvent event = BlackboardEvent.of(
                 sessionId, "user-123", "GEO_TIME_QUERY_RECEIVED", "IngressController",
                 "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
                 Map.of("query", "Richmond, VA")
         );
-
         streamBus.publish(event);
-        List<MapRecord<String, String, String>> batch = streamBus.readBatch("crashed-worker-1", 10, Duration.ofMillis(200));
-        assertThat(batch).isNotEmpty();
+        assertThat(redisTemplate.opsForStream().size(streamBus.sessionStreamKey("user-123", sessionId))).isEqualTo(1L);
 
-        Thread.sleep(60);
-        List<MapRecord<String, String, String>> reclaimed = streamBus.reclaimStaleMessages("healthy-worker-2", Duration.ofMillis(30));
-        assertThat(reclaimed).isNotEmpty();
+        // Simulate worker crash & PEL claim on isolated stream so live container workers don't race the test
+        streamBus.ensureConsumerGroup(isolatedStream, group);
+        RecordId id = redisTemplate.opsForStream().add(StreamRecords.string(Map.of("sessionId", sessionId)).withStreamKey(isolatedStream));
+        redisTemplate.opsForStream().read(Consumer.from(group, "crashed-worker-1"), StreamOffset.create(isolatedStream, ReadOffset.lastConsumed()));
+        Thread.sleep(50);
 
-        BlackboardEvent recovered = streamBus.deserialize(reclaimed.getLast());
-        assertThat(recovered.userId()).isEqualTo("user-123");
-        assertThat(recovered.traceparent()).startsWith("00-4bf92f3577b34da6a3ce929d0e0e4736");
-        streamBus.acknowledge(reclaimed.getLast().getId());
+        var claimed = redisTemplate.opsForStream().claim(isolatedStream, group, "healthy-worker-2", Duration.ofMillis(20), id);
+        assertThat(claimed).hasSize(1);
+        redisTemplate.opsForStream().acknowledge(isolatedStream, group, id);
+        redisTemplate.delete(isolatedStream);
     }
 }

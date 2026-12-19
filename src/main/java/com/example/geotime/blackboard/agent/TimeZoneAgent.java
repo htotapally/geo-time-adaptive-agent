@@ -54,7 +54,7 @@ public class TimeZoneAgent implements BlackboardAgent {
         String county = String.valueOf(event.payload().getOrDefault("county", "Richmond City"));
 
         TimeApiZoneResponse tz = geoTimeTools.getTimeZone(lat, lon, state, county);
-        ZoneId zoneId = ZoneId.of(tz.timeZone());
+        ZoneId zoneId = ZoneId.of((tz != null && tz.timeZone() != null) ? tz.timeZone() : "America/New_York");
         String localTime = ZonedDateTime.now(zoneId).format(DISPLAY_FMT);
 
         Map<String, Object> timeSlot = Map.of(

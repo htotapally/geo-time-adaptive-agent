@@ -1,12 +1,14 @@
 package com.example.geotime.web;
 
-import com.example.geotime.blackboard.agent.GeoResolverAgent;
-import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
-import com.example.geotime.blackboard.model.BlackboardEvent;
 import com.example.geotime.blackboard.model.BlackboardState;
 import com.example.geotime.blackboard.store.BlackboardStateStore;
 import com.example.geotime.security.CurrentUserProvider;
 import com.example.geotime.security.UserContext;
+import com.example.geotime.temporal.GeoTimeBlackboardWorkflow;
+import com.example.geotime.temporal.TemporalWorkerConfig;
+import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
+import io.temporal.client.WorkflowClient;
+import io.temporal.client.WorkflowOptions;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,17 +23,17 @@ public class BlackboardSessionController {
     public record BlackboardQueryRequest(String query, String sessionId) {}
 
     private final BlackboardStateStore stateStore;
-    private final RedisStreamBlackboardBus streamBus;
     private final CurrentUserProvider currentUserProvider;
+    private final WorkflowClient workflowClient;
 
     public BlackboardSessionController(
             BlackboardStateStore stateStore,
-            RedisStreamBlackboardBus streamBus,
-            CurrentUserProvider currentUserProvider
+            CurrentUserProvider currentUserProvider,
+            WorkflowClient workflowClient
     ) {
         this.stateStore = stateStore;
-        this.streamBus = streamBus;
         this.currentUserProvider = currentUserProvider;
+        this.workflowClient = workflowClient;
     }
 
     @PostMapping("/query")
@@ -45,10 +47,17 @@ public class BlackboardSessionController {
                 : "bb-" + UUID.randomUUID();
 
         BlackboardState initial = stateStore.initialize(user.userId(), sessionId, request.query().trim());
-        streamBus.publish(BlackboardEvent.of(
-                sessionId, user.userId(), GeoResolverAgent.EVENT_QUERY_RECEIVED,
-                "BlackboardSessionController", "", Map.of("query", request.query().trim())
-        ));
+
+        GeoTimeBlackboardWorkflow workflow = workflowClient.newWorkflowStub(
+                GeoTimeBlackboardWorkflow.class,
+                WorkflowOptions.newBuilder()
+                        .setTaskQueue(TemporalWorkerConfig.TASK_QUEUE)
+                        .setWorkflowId("geotime-" + sessionId)
+                        .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY)
+                        .build()
+        );
+        WorkflowClient.start(workflow::runSession, user.userId(), sessionId, request.query().trim());
+
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(initial);
     }
 
@@ -58,5 +67,16 @@ public class BlackboardSessionController {
         return stateStore.load(user.userId(), sessionId)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new IllegalArgumentException("Blackboard session not found: " + sessionId));
+    }
+
+    @PostMapping("/sessions/{sessionId}/disambiguate")
+    public ResponseEntity<Map<String, String>> disambiguate(
+            @PathVariable String sessionId,
+            @RequestBody Map<String, Object> chosenLocation
+    ) {
+        GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(
+                GeoTimeBlackboardWorkflow.class, "geotime-" + sessionId);
+        stub.selectDisambiguatedLocation(chosenLocation);
+        return ResponseEntity.ok(Map.of("workflowId", "geotime-" + sessionId, "status", "SIGNALED"));
     }
 }
