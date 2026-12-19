@@ -82,7 +82,8 @@ public class GeoResolverAgent implements BlackboardAgent {
 
         String lowerQuery = rawQuery.toLowerCase();
         String priorState = priorGeo != null ? String.valueOf(priorGeo.getOrDefault("state", "")).toLowerCase() : "";
-        String episodicText = String.join(" ", recalledEpisodes).toLowerCase();
+        List<String> recalledEpisodes = List.of();
+        String episodicText = "";
         for (Map<String, String> stop : plannedStops) {
             String city = stop.getOrDefault("city", "").trim();
             String stateHint = stop.getOrDefault("state", "").trim();
