@@ -15,6 +15,7 @@ services:
       TEMPORAL_NAMESPACE: default
       SPRING_AI_VECTORSTORE_MILVUS_CLIENT_HOST: host.docker.internal
       SPRING_AI_VECTORSTORE_MILVUS_CLIENT_PORT: "19530"
+      SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: gemini/gemini-3.5-flash-lite
       SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:18080
       SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/aiops
