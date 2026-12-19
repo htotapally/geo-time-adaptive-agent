@@ -93,11 +93,18 @@ public class BlackboardSessionController {
             @RequestBody Map<String, Object> chosenLocation
     ) {
         UserContext user = currentUserProvider.currentUser();
-        stateStore.load(user.userId(), sessionId)
+        BlackboardState state = stateStore.load(user.userId(), sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Blackboard session not found for tenant: " + sessionId));
-        GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(
-                GeoTimeBlackboardWorkflow.class, "geotime-" + sessionId);
-        stub.selectDisambiguatedLocation(chosenLocation);
-        return ResponseEntity.ok(Map.of("workflowId", "geotime-" + sessionId, "status", "SIGNALED"));
+        String wfId = "geotime-" + sessionId + "-v" + Math.max(0L, state.version() - 2L);
+        try {
+            GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(GeoTimeBlackboardWorkflow.class, wfId);
+            stub.selectDisambiguatedLocation(chosenLocation);
+        } catch (Exception ex) {
+            // Fallback to base workflowId if started without version suffix
+            wfId = "geotime-" + sessionId;
+            GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(GeoTimeBlackboardWorkflow.class, wfId);
+            stub.selectDisambiguatedLocation(chosenLocation);
+        }
+        return ResponseEntity.ok(Map.of("workflowId", wfId, "status", "SIGNALED"));
     }
 }
