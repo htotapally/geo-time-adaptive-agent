@@ -53,12 +53,14 @@ public class BlackboardSessionController {
                 : "bb-" + UUID.randomUUID();
 
         BlackboardState initial = stateStore.initializeOrAppendTurn(user.userId(), sessionId, request.query().trim());
+        String wfId = "geotime-" + sessionId + "-v" + initial.version();
+        stateStore.mergeSlotWithRetry(user.userId(), sessionId, "IngressController", "workflowId", wfId, s -> s);
 
         GeoTimeBlackboardWorkflow workflow = workflowClient.newWorkflowStub(
                 GeoTimeBlackboardWorkflow.class,
                 WorkflowOptions.newBuilder()
                         .setTaskQueue(TemporalWorkerConfig.TASK_QUEUE)
-                        .setWorkflowId("geotime-" + sessionId + "-v" + initial.version())
+                        .setWorkflowId(wfId)
                         .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY)
                         .build()
         );
@@ -95,16 +97,9 @@ public class BlackboardSessionController {
         UserContext user = currentUserProvider.currentUser();
         BlackboardState state = stateStore.load(user.userId(), sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Blackboard session not found for tenant: " + sessionId));
-        String wfId = "geotime-" + sessionId + "-v" + Math.max(0L, state.version() - 2L);
-        try {
-            GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(GeoTimeBlackboardWorkflow.class, wfId);
-            stub.selectDisambiguatedLocation(chosenLocation);
-        } catch (Exception ex) {
-            // Fallback to base workflowId if started without version suffix
-            wfId = "geotime-" + sessionId;
-            GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(GeoTimeBlackboardWorkflow.class, wfId);
-            stub.selectDisambiguatedLocation(chosenLocation);
-        }
+        String wfId = String.valueOf(state.slots().getOrDefault("workflowId", "geotime-" + sessionId + "-v1"));
+        GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(GeoTimeBlackboardWorkflow.class, wfId);
+        stub.selectDisambiguatedLocation(chosenLocation);
         return ResponseEntity.ok(Map.of("workflowId", wfId, "status", "SIGNALED"));
     }
 }
