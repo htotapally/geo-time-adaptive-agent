@@ -86,8 +86,21 @@ public class SynthesizerAgent implements BlackboardAgent {
 
         stateStore.mergeSlotWithRetry(
                 event.userId(), event.sessionId(), agentName(), "synthesis", synthesisSlot,
-                s -> new BlackboardState(s.sessionId(), s.userId(), s.version(), "RESOLVED",
-                        s.query(), s.slots(), s.contributors(), s.updatedAt())
+                s -> {
+                    java.util.Map<String, Object> nextSlots = new java.util.LinkedHashMap<>(s.slots());
+                    java.util.List<java.util.Map<String, String>> hist = new java.util.ArrayList<>();
+                    if (nextSlots.get("chatHistory") instanceof java.util.List<?> raw) {
+                        for (Object item : raw) {
+                            if (item instanceof java.util.Map<?, ?> m) {
+                                hist.add(java.util.Map.of("role", String.valueOf(m.get("role")), "text", String.valueOf(m.get("text"))));
+                            }
+                        }
+                    }
+                    hist.add(java.util.Map.of("role", "assistant", "text", answer));
+                    nextSlots.put("chatHistory", hist);
+                    return new BlackboardState(s.sessionId(), s.userId(), s.version(), "RESOLVED",
+                            s.query(), nextSlots, s.contributors(), s.updatedAt());
+                }
         );
 
         log.info("[{}] Synthesized multi-agent reply for session={} ({} stops)", agentName(), event.sessionId(), stops.size());
