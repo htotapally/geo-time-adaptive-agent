@@ -1,346 +1,256 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Adaptive Agentic Geo-Time UI</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script defer
-	src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-</head>
-<body
-	class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
-
-	<div x-data="adaptiveGeoApp()" class="max-w-3xl mx-auto px-4 py-12">
-
-		<!-- Header & Architecture Badge -->
-		<div
-			class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-6">
-			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-white">Adaptive
-					Geo-Time Orchestrator</h1>
-				<p class="text-sm text-slate-400 mt-1">Deterministic Card Mode
-					for clear inputs &bull; Dynamic Clarification Popup for ambiguous
-					states</p>
-			</div>
-			<span
-				class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
-				<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-				Bifrost &rarr; Qwen 2.5 7B
-			</span>
-		</div>
-
-		<!-- Main Search Bar (Pipeline Entry Point) -->
-		<form @submit.prevent="submitQuery()"
-			class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
-			<label
-				class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-				Enter U.S. City Name </label>
-			<div class="flex gap-3">
-				<input type="text" x-model="cityInput"
-					placeholder="Try 'Atlanta', 'Gary, Indiana', 'Springfield', or 'Franklin'..."
-					:disabled="loading"
-					class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-					required />
-				<button type="submit" :disabled="loading || !cityInput.trim()"
-					class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-xl transition flex items-center gap-2">
-					<span x-show="!loading">Resolve Time</span> <span x-show="loading"
-						class="flex items-center gap-2"> <svg
-							class="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"
-							fill="none">
-              <circle class="opacity-25" cx="12" cy="12" r="10"
-								stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor"
-								d="M4 12a8 8 0 018-8v8H4z"></path>
-            </svg> Orchestrating...
-					</span>
-				</button>
-			</div>
-
-			<!-- Quick Test Presets -->
-			<div
-				class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-				<span>Quick Tests:</span>
-				<button type="button" @click="runPreset('Atlanta')"
-					class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Atlanta
-					(Pipeline)</button>
-				<button type="button" @click="runPreset('Gary, Indiana')"
-					class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Gary,
-					IN (Split Zone)</button>
-				<button type="button" @click="runPreset('Springfield')"
-					class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Springfield
-					(Fan-Out)</button>
-				<button type="button" @click="runPreset('Franklin')"
-					class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Franklin
-					(HITL Guardrail)</button>
-			</div>
-		</form>
-
-		<!-- Error Banner -->
-		<div x-show="errorMessage" x-transition
-			class="mt-6 bg-rose-950/60 border border-rose-700 text-rose-200 px-4 py-3 rounded-xl text-sm">
-			<strong class="font-semibold">Orchestration Error:</strong> <span
-				x-text="errorMessage"></span>
-		</div>
-
-		<!-- MODE 1: DETERMINISTIC CARD (Rendered ONLY when ambiguity is resolved) -->
-		<div x-show="resolvedCard" x-transition
-			class="mt-8 bg-gradient-to-br from-slate-900 to-slate-900/60 border border-emerald-500/40 rounded-2xl p-6 shadow-2xl">
-			<div
-				class="flex items-center justify-between border-b border-slate-800 pb-4">
-				<div>
-					<span
-						class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Deterministic
-						Result Verified</span>
-					<h2 class="text-2xl font-bold text-white mt-1">
-						<span x-text="resolvedCard?.city"></span>, <span
-							x-text="resolvedCard?.state"></span>
-					</h2>
-					<p class="text-sm text-slate-400" x-text="resolvedCard?.county"></p>
-				</div>
-				<div class="text-right">
-					<span
-						class="inline-block px-3 py-1 rounded-lg bg-slate-800 text-indigo-300 font-mono text-xs border border-slate-700"
-						x-text="resolvedCard?.zoneId"></span>
-				</div>
-			</div>
-
-			<div
-				class="mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-				<div>
-					<div class="text-xs uppercase tracking-wider text-slate-400">Current
-						Local Time</div>
-					<div class="text-4xl font-extrabold text-white tracking-tight mt-1"
-						x-text="resolvedCard ? formatReadableTime(resolvedCard.localTimeIso, resolvedCard.zoneId || resolvedCard.timeZone) : ''">
-					</div>
-					<div class="text-xs font-mono text-slate-500 mt-1"
-						x-text="resolvedCard?.localTimeIso"></div>
-				</div>
-				<div
-					class="text-xs text-slate-400 bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2 max-w-xs"
-					x-text="lastStatusMessage"></div>
-			</div>
-		</div>
-
-		<!-- MODE 2 & 3: ADAPTIVE CLARIFICATION CHAT POPUP MODAL -->
-		<div x-show="showPopup" x-transition.opacity
-			class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-			<div @click.away="showPopup = false"
-				class="bg-slate-900 border border-indigo-500/40 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-
-				<!-- Modal Header -->
-				<div
-					class="px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
-					<div class="flex items-center gap-2.5">
-						<span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-						<h3 class="font-semibold text-white text-sm">Agent
-							Clarification Required</h3>
-					</div>
-					<button @click="showPopup = false"
-						class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-slate-800">
-						&times;</button>
-				</div>
-
-				<!-- Chat Transcript Area -->
-				<div class="p-5 overflow-y-auto space-y-4 flex-1">
-					<template x-for="(msg, idx) in chatMessages" :key="idx">
-						<div
-							:class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
-							<div
-								:class="msg.role === 'user'
-                  ? 'bg-indigo-600 text-white rounded-2xl rounded-br-sm px-4 py-2.5 text-sm max-w-[85%]'
-                  : 'bg-slate-800 border border-slate-700 text-slate-200 rounded-2xl rounded-bl-sm px-4 py-3 text-sm max-w-[90%]'">
-								<p x-text="msg.text"></p>
-								<div x-show="msg.checkpointId"
-									class="mt-2 pt-2 border-t border-slate-700/80 text-xs font-mono text-amber-300">
-									Postgres Checkpoint: <span x-text="msg.checkpointId"></span>
-								</div>
-							</div>
-						</div>
-					</template>
-
-					<!-- MODE 2: Clickable Choice Pills (2 to 5 Parallel Fan-Out Results) -->
-					<div x-show="candidateChoices.length > 0" class="pt-2">
-						<div
-							class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-							Select the matching state:</div>
-						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-							<template x-for="opt in candidateChoices"
-								:key="opt.state + opt.county">
-								<button type="button" @click="selectCandidate(opt)"
-									class="text-left p-3 rounded-xl bg-slate-950 hover:bg-indigo-950/60 border border-slate-700 hover:border-indigo-500 transition group">
-									<div
-										class="font-semibold text-white text-sm group-hover:text-indigo-300"
-										x-text="opt.state"></div>
-									<div class="text-xs text-slate-400" x-text="opt.county"></div>
-									<div class="text-xs font-mono text-indigo-400 mt-1"
-										x-text="opt.zoneId"></div>
-								</button>
-							</template>
-						</div>
-					</div>
-
-					<!-- Loading indicator inside popup -->
-					<div x-show="popupLoading"
-						class="flex items-center gap-2 text-xs text-indigo-300">
-						<svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-              <circle class="opacity-25" cx="12" cy="12" r="10"
-								stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor"
-								d="M4 12a8 8 0 018-8v8H4z"></path>
-            </svg>
-						Resuming Postgres checkpoint & validating...
-					</div>
-				</div>
-
-				<!-- MODE 3: Interactive Chat Input (For >5 HITL Postgres Checkpoints) -->
-				<form x-show="activeCheckpointId"
-					@submit.prevent="submitClarification()"
-					class="p-4 bg-slate-950 border-t border-slate-800 flex gap-2">
-					<input type="text" x-model="clarificationInput"
-						placeholder="Type state name (e.g., Tennessee)..."
-						:disabled="popupLoading"
-						class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-						required />
-					<button type="submit"
-						:disabled="popupLoading || !clarificationInput.trim()"
-						class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition">
-						Resume</button>
-				</form>
-
-			</div>
-		</div>
-
-	</div>
-
-	<script>
-    function adaptiveGeoApp() {
-      return {
-        cityInput: '',
-        loading: false,
-        popupLoading: false,
-        errorMessage: '',
-        resolvedCard: null,
-        lastStatusMessage: '',
-
-        // Adaptive Popup State
-        showPopup: false,
-        chatMessages: [],
-        candidateChoices: [],
-        activeCheckpointId: null,
-        clarificationInput: '',
-
-        runPreset(city) {
-          this.cityInput = city;
-          this.submitQuery();
-        },
-
-        async submitQuery() {
-          this.loading = true;
-          this.errorMessage = '';
-          this.resolvedCard = null;
-          this.candidateChoices = [];
-          this.activeCheckpointId = null;
-          this.chatMessages = [];
-
-          try {
-            const res = await fetch('/api/geo-time/query', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ query: this.cityInput })
-            });
-
-            if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-            const report = await res.json();
-            this.handleReport(report);
-          } catch (err) {
-            this.errorMessage = err.message;
-          } finally {
-            this.loading = false;
-          }
-        },
-
-        handleReport(report) {
-            console.log('Adaptive UI received report:', report);
-            this.lastStatusMessage = report.statusMessage || '';
-
-            // CASE 1: Unambiguous single result -> Render clean card directly (No popup!)
-            if (!report.isAmbiguous && report.results && report.results.length === 1) {
-			  this.resolvedCard = report.results.at(0);
-			  this.showPopup = false;
-			  return;
-			}
-
-
-            // CASE 2 & 3: Ambiguous or empty results -> Pop up clarification modal
-            this.showPopup = true;
-            this.chatMessages.push({
-              role: 'agent',
-              text: report.statusMessage || `Multiple locations matched "${report.queryCity}". Please clarify which state you mean.`,
-              checkpointId: report.checkpointId || null
-            });
-
-            if (report.results && report.results.length > 1) {
-              this.candidateChoices = report.results;
-            } else {
-              // Activates the chat input bar at the bottom of the popup!
-              this.activeCheckpointId = report.checkpointId || 'manual-clarification';
-            }
-          },
-
-
-
-        // Instant promotion when user clicks one of the 2-5 parallel fan-out cards
-        selectCandidate(option) {
-          this.resolvedCard = option;
-          this.lastStatusMessage = `User selected ${option.city}, ${option.state} from disambiguation options.`;
-          this.showPopup = false;
-        },
-
-        // Resume paused Postgres checkpoint via backend agent
-        async submitClarification() {
-          const stateChoice = this.clarificationInput.trim();
-          if (!stateChoice || !this.activeCheckpointId) return;
-
-          this.chatMessages.push({ role: 'user', text: stateChoice });
-          this.clarificationInput = '';
-          this.popupLoading = true;
-
-          try {
-            const res = await fetch('/api/geo-time/resume', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                checkpointId: this.activeCheckpointId,
-                chosenState: stateChoice,
-                message: stateChoice
-              })
-            });
-
-            if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-            const report = await res.json();
-            this.handleReport(report);
-          } catch (err) {
-            this.chatMessages.push({ role: 'agent', text: `Error resuming checkpoint: ${err.message}` });
-          } finally {
-            this.popupLoading = false;
-          }
-        },
-
-        formatReadableTime(iso, tz) {
-       	  if (!iso) return '';
-       	  try {
-       	    // Normalize 7-digit Java nanoseconds (.6883111) to 3-digit JS milliseconds (.688)
-       	    const normalized = iso.replace(/(\.\d{3})\d+/, '$1');
-       	    const options = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
-       	    if (tz) options.timeZone = tz;
-       	    return new Date(normalized).toLocaleTimeString('en-US', options);
-       	  } catch (e) {
-       	    return iso;
-       	  }
-       	}
-      };
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adaptive Agentic Geo-Time UI</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6;
+      --primary-hover: #2563eb; --success: #10b981; --error: #ef4444;
     }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 680px; }
+    .badge { display: inline-block; background: #1d4ed833; color: #60a5fa; border: 1px solid #3b82f655; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h1 { margin: 0.25rem 0; font-size: 1.75rem; }
+    .subtitle { color: var(--muted); margin: 0 0 1.5rem; font-size: 0.95rem; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .input-group { display: flex; gap: 0.75rem; }
+    input[type="text"] { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.75rem 1rem; border-radius: 8px; font-size: 1rem; }
+    button { background: var(--primary); color: white; border: none; padding: 0.75rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .quick-tests { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
+    .pill { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.8rem; }
+    .pill:hover { border-color: var(--primary); }
+    .error-box { display: none; background: #7f1d1d44; border: 1px solid var(--error); color: #fca5a5; padding: 1rem; border-radius: 8px; margin-bottom: 1.25rem; }
+    .result-card { display: none; background: var(--card); border: 1px solid var(--success); border-radius: 12px; padding: 1.5rem; }
+    .verified-tag { color: var(--success); font-size: 0.85rem; font-weight: 700; text-transform: uppercase; }
+    .time-label { color: var(--muted); font-size: 0.85rem; margin-top: 1rem; }
+    .time-value { font-size: 2rem; font-weight: 700; margin-top: 0.25rem; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 460px; padding: 1.5rem; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .close-btn { background: transparent; color: var(--muted); font-size: 1.5rem; padding: 0 0.5rem; }
+    .checkpoint-badge { background: var(--bg); border: 1px solid var(--border); padding: 0.5rem 0.75rem; border-radius: 6px; font-family: monospace; font-size: 0.85rem; color: #93c5fd; margin-bottom: 1rem; }
+    .options-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; margin: 0.75rem 0 1.25rem; max-height: 220px; overflow-y: auto; }
+    .option-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); text-align: left; padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
+    .option-btn.selected { background: #1d4ed844; border-color: var(--primary); color: #93c5fd; font-weight: 700; }
+    select.option-select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 0.75rem; border-radius: 8px; margin: 0.75rem 0 1.25rem; }
+    .resuming-text { display: none; color: #60a5fa; font-size: 0.85rem; margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="badge">Bifrost → Qwen 2.5 7B</div>
+    <h1>Adaptive Geo-Time Orchestrator</h1>
+    <p class="subtitle">Deterministic Card Mode for clear inputs • Dynamic Clarification Popup for ambiguous states</p>
+
+    <div class="panel">
+      <div class="input-group">
+        <input type="text" id="city-input" placeholder="Enter U.S. City Name" />
+        <button id="resolve-btn" onclick="resolveTime()">Resolve Time</button>
+      </div>
+      <div class="quick-tests">
+        <span>Quick Tests:</span>
+        <button type="button" class="pill" onclick="runQuickTest('Atlanta')">Atlanta (Pipeline)</button>
+        <button type="button" class="pill" onclick="runQuickTest('Gary, IN')">Gary, IN (Split Zone)</button>
+        <button type="button" class="pill" onclick="runQuickTest('Springfield')">Springfield (Fan-Out)</button>
+        <button type="button" class="pill" onclick="runQuickTest('Franklin')">Franklin (HITL Guardrail)</button>
+      </div>
+    </div>
+
+    <div id="error-box" class="error-box">
+      <strong>Orchestration Error:</strong> <span id="error-msg"></span>
+    </div>
+
+    <div id="result-card" class="result-card">
+      <div class="verified-tag">✓ Deterministic Result Verified</div>
+      <h2 id="result-title">City, State</h2>
+      <div class="time-label">Current Local Time</div>
+      <div id="result-time" class="time-value">--:-- --</div>
+    </div>
+  </div>
+
+  <!-- Dynamic Clarification Modal -->
+  <div id="clarification-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0">Agent Clarification Required</h3>
+        <button type="button" class="close-btn" onclick="closeModal()">×</button>
+      </div>
+      <div class="checkpoint-badge">Postgres Checkpoint: <span id="checkpoint-id">---</span></div>
+      <label>Select the matching state:</label>
+      <div id="dynamic-options-container"></div>
+      <div id="resuming-status" class="resuming-text">Resuming Postgres checkpoint & validating...</div>
+      <button id="resume-btn" style="width: 100%;" disabled onclick="resumeCheckpoint()">Resume</button>
+    </div>
+  </div>
+   <script>
+    const API_QUERY = '/api/geo-time/query';
+    const API_RESUME = '/api/geo-time/resume';
+    let currentCheckpointId = null;
+    let selectedOption = null;
+    let cachedFanOutResults = [];
+
+    function runQuickTest(city) {
+      document.getElementById('city-input').value = city;
+      resolveTime();
+    }
+
+    async function resolveTime() {
+      const query = document.getElementById('city-input').value.trim();
+      if (!query) return;
+
+      const btn = document.getElementById('resolve-btn');
+      btn.disabled = true;
+      btn.textContent = 'Orchestrating...';
+      document.getElementById('error-box').style.display = 'none';
+      document.getElementById('result-card').style.display = 'none';
+
+      try {
+        const res = await fetch(API_QUERY, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }) // Matches QueryRequest(String query)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const report = await res.json();
+
+        // Check if ambiguity/clarification is required (2-5 Fan-Out or >5 HITL Checkpoint)
+        const needsClarification = report.clarificationRequired ?? report.ambiguous ?? (report.checkpointId != null || (report.results && report.results.length > 1));
+
+        if (needsClarification) {
+          cachedFanOutResults = report.results || [];
+          openClarificationModal(report.checkpointId, cachedFanOutResults);
+        } else if (report.results && report.results.length === 1) {
+          showResultCard(report.results[0]);
+        } else {
+          showError(report.statusMessage || 'No matching locations found.');
+        }
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Resolve Time';
+      }
+    }
+
+    function openClarificationModal(checkpointId, locations) {
+      currentCheckpointId = checkpointId;
+      selectedOption = null;
+
+      // Show Postgres Checkpoint ID (or "Virtual-Thread Fan-Out" for 2-5 matches)
+      document.getElementById('checkpoint-id').textContent = checkpointId || 'Parallel Fan-Out (No Checkpoint Needed)';
+      document.getElementById('resume-btn').disabled = true;
+      document.getElementById('resuming-status').style.display = 'none';
+
+      const container = document.getElementById('dynamic-options-container');
+      container.innerHTML = '';
+
+      // Deduplicate state labels (or include county if same state has 2 matches)
+      const options = locations.map(loc => ({
+        state: loc.state,
+        label: loc.county ? `${loc.state} (${loc.county})` : loc.state,
+        fullMatch: loc
+      }));
+
+      if (options.length > 8) {
+        const select = document.createElement('select');
+        select.className = 'option-select';
+        select.innerHTML = `<option value="">-- Choose from ${options.length} matches --</option>`;
+        options.forEach((opt, idx) => select.add(new Option(opt.label, idx)));
+        select.onchange = (e) => {
+          selectedOption = e.target.value !== '' ? options[e.target.value] : null;
+          document.getElementById('resume-btn').disabled = !selectedOption;
+        };
+        container.appendChild(select);
+      } else {
+        const grid = document.createElement('div');
+        grid.className = 'options-grid';
+        options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'option-btn';
+          btn.textContent = opt.label;
+          btn.onclick = () => {
+            grid.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedOption = opt;
+            document.getElementById('resume-btn').disabled = false;
+          };
+          grid.appendChild(btn);
+        });
+        container.appendChild(grid);
+      }
+
+      document.getElementById('clarification-modal').style.display = 'flex';
+    }
+
+    async function resumeCheckpoint() {
+      if (!selectedOption) return;
+
+      // Case A: 2-5 matches (Parallel Fan-Out) already resolved the localTime! No backend call needed.
+      if (!currentCheckpointId && selectedOption.fullMatch?.localTime) {
+        closeModal();
+        showResultCard(selectedOption.fullMatch);
+        return;
+      }
+
+      // Case B: >5 matches (Postgres HITL Guardrail) -> POST to /api/geo-time/resume
+      document.getElementById('resume-btn').disabled = true;
+      document.getElementById('resuming-status').style.display = 'block';
+
+      try {
+        const res = await fetch(API_RESUME, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            checkpointId: currentCheckpointId,
+            chosenState: selectedOption.state,
+            message: selectedOption.state
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const report = await res.json();
+
+        closeModal();
+        if (report.results && report.results.length > 0) {
+          showResultCard(report.results[0]);
+        } else {
+          showError(report.statusMessage || 'Clarification failed.');
+        }
+      } catch (err) {
+        closeModal();
+        showError(err.message);
+      }
+    }
+
+    function showResultCard(item) {
+        document.getElementById('result-title').textContent = `${item.city}, ${item.state}`;
+
+        // Check standard camelCase and snake_case property variations from ResolvedLocationTime.java
+        const time = item.localTime || item.currentTime || item.formattedTime || item.time || item.local_time;
+        const tz = item.timeZone || item.timezone || item.zoneId || item.time_zone;
+
+        if (time && tz) {
+          document.getElementById('result-time').textContent = `${time} (${tz})`;
+        } else if (time) {
+          document.getElementById('result-time').textContent = time;
+        } else {
+          // Fallback: inspect raw JSON keys in browser console if named differently
+          console.log('ResolvedLocationTime payload:', item);
+          document.getElementById('result-time').textContent = Object.values(item).filter(Boolean).join(' • ');
+        }
+
+        document.getElementById('result-card').style.display = 'block';
+      }
+
+    function closeModal() { document.getElementById('clarification-modal').style.display = 'none'; }
+    function showError(msg) { document.getElementById('error-msg').textContent = msg; document.getElementById('error-box').style.display = 'block'; }
+    document.getElementById('city-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') resolveTime(); });
   </script>
 </body>
 </html>

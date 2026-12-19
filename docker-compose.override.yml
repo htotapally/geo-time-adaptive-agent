@@ -6,10 +6,12 @@ services:
       - DB_HOST=docker.internal
       - MILVUS_HOST=docker.internal
       - MILVUS_PORT=19530
-      - JAEGER_OTLP_ENDPOINT=http://docker.internal:4318/v1/traces
-      - OLLAMA_URL=http://192.168.1.171:11434
+      - JAEGER_OTLP_ENDPOINT=http://docker.internal:3000/api/public/otel/v1/traces
+      - MANAGEMENT_OTLP_TRACING_HEADERS_AUTHORIZATION=Basic cGstbGYtZmI3NTEwZDEtYzk0Ny00MWY2LTkxZTEtZjhlMWI1ZWUwZjI4OnNrLWxmLTQ2YjNhNmMxLWNjMzAtNGFlZC1hYTU5LWNiMzczNjAyMTE1Nw==
+      - SPRING_AI_OPENAI_BASE_URL=http://docker.internal:18080
+      - CHAT_BASE_URL=http://docker.internal:18080
+      - CHAT_MODEL=ollama/qwen2.5:7b
+      - OLLAMA_URL=http://docker.internal:11434
       - EMBEDDING_MODEL=nomic-embed-text
-      - CHAT_BASE_URL=http://192.168.1.171:11434
-      - CHAT_MODEL=qwen2.5:3b
     extra_hosts:
       - "docker.internal:host-gateway"

@@ -3,6 +3,7 @@ package com.example.geotime.web;
 import com.example.geotime.model.LocationMatch;
 import com.example.geotime.model.LocationTimeReport;
 import com.example.geotime.model.ResolvedLocationTime;
+import com.example.geotime.security.CurrentUserProvider;
 import com.example.geotime.service.CityAliasRagService;
 import com.example.geotime.tools.GeoTimeTools;
 import org.slf4j.Logger;
@@ -38,14 +39,17 @@ public class GeoTimeAgentController {
     private final ChatClient chatClient;
     private final GeoTimeTools geoTimeTools;
     private final CityAliasRagService cityAliasRagService;
+    private final CurrentUserProvider currentUserProvider;
 
     public GeoTimeAgentController(
         ChatClient.Builder builder,
         GeoTimeTools geoTimeTools,
-        CityAliasRagService cityAliasRagService
+        CityAliasRagService cityAliasRagService,
+        CurrentUserProvider currentUserProvider
     ) {
         this.geoTimeTools = geoTimeTools;
         this.cityAliasRagService = cityAliasRagService;
+        this.currentUserProvider = currentUserProvider;
         this.chatClient = builder.build();
     }
 
@@ -79,6 +83,7 @@ public class GeoTimeAgentController {
      */
     @PostMapping("/query")
     public LocationTimeReport queryCity(@RequestBody QueryRequest request) {
+        currentUserProvider.currentUser();
         String rawQuery = request.query().trim();
 
         // 1. Hybrid Semantic Router / Intent Extraction:
