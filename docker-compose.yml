@@ -1,29 +1,97 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: geotime-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - aiops-governance-orchestrator_default
+      - mcp_default
+    restart: unless-stopped
+
+  mem0-db:
+    image: pgvector/pgvector:pg16
+    container_name: mem0-pgvector
+    environment:
+      POSTGRES_USER: mem0
+      POSTGRES_PASSWORD: mem0_password
+      POSTGRES_DB: mem0_app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mem0 -d mem0_app"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - mcp_default
+    restart: unless-stopped
+
+  mem0:
+    image: dockette/memzero:server
+    container_name: mem0-server
+    ports:
+      - "8888:8000"
+    depends_on:
+      mem0-db:
+        condition: service_healthy
+    environment:
+      AUTH_DISABLED: "true"
+      POSTGRES_HOST: mem0-db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: mem0_app
+      POSTGRES_USER: mem0
+      POSTGRES_PASSWORD: mem0_password
+      OPENAI_API_KEY: bifrost-local
+      OPENAI_BASE_URL: http://mcp-bifrost-gateway:8080/v1
+      MEM0_DEFAULT_LLM_MODEL: gemini/gemini-3.5-flash-lite
+      MEM0_DEFAULT_EMBEDDER_MODEL: gemini/gemini-embedding-001
+    networks:
+      - mcp_default
+    restart: unless-stopped
+
   geo-time-mcp-server:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: geo-time-mcp-server/Dockerfile
     container_name: geo-time-mcp-server
     ports:
       - "8083:8083"
+    depends_on:
+      redis:
+        condition: service_healthy
+      mem0:
+        condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      REDIS_HOST: host.docker.internal
+      MEM0_SEARCH_LIMIT: "5"
+      MEM0_MIN_SCORE: "0.35"
+      REDIS_HOST: geotime-redis
       REDIS_PORT: "6379"
+      MEM0_BASE_URL: http://mem0:8000
       TEMPORAL_TARGET: aiops-temporal:7233
       TEMPORAL_NAMESPACE: default
       SPRING_AI_VECTORSTORE_MILVUS_CLIENT_HOST: host.docker.internal
       SPRING_AI_VECTORSTORE_MILVUS_CLIENT_PORT: "19530"
+      SPRING_AI_OPENAI_BASE_URL: http://mcp-bifrost-gateway:8080
+      SPRING_AI_OPENAI_API_KEY: bifrost-local
       SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: gemini/gemini-3.5-flash-lite
-      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:18080
-      SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      SPRING_AI_OPENAI_EMBEDDING_OPTIONS_MODEL: gemini/gemini-embedding-001
+      SPRING_AI_OPENAI_EMBEDDING_OPTIONS_DIMENSIONS: "768"
+      SPRING_AI_MODEL_EMBEDDING: openai
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/aiops
       KEYCLOAK_JWK_SET_URI: http://aiops-keycloak:8080/realms/aiops/protocol/openid-connect/certs
+      OTLP_TRACING_ENDPOINT: http://docker.internal
+      OTLP_TRACING_AUTH_HEADER: Basic cGstbGYtNjc1ZjVkNDQtNjA3Ni00OTdmLThkZTYtOGY1MmZkODhlZmE3OnNrLWxmLWUxMmIzNjgxLTMzMDEtNDZjZC05MWJiLTAxNzk3NTA5YTAxNQ==
     networks:
       - aiops-governance-orchestrator_default
       - mcp_default
       - milvus
+      - langfuse_default
     restart: unless-stopped
 
 networks:
@@ -32,4 +100,6 @@ networks:
   mcp_default:
     external: true
   milvus:
+    external: true
+  langfuse_default:
     external: true

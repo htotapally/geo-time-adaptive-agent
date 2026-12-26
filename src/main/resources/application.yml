@@ -50,13 +50,33 @@ spring:
         collection-name: city_aliases
         embedding-dimension: 768
         index-type: IVF_FLAT
-        metric-type: COSINE		
+        metric-type: COSINE
         initialize-schema: true
+    chat:
+      observations:
+        log-prompt: true
+        log-completion: true
+        include-error-logging: true
     mcp:
       server:
         name: geo-time-tools
         version: 1.0.0
         type: SYNC
+
+aiops:
+  mem0:
+    enabled: true
+    base-url: ${MEM0_BASE_URL:http://mem0:8000}
+    search-limit: ${MEM0_SEARCH_LIMIT:5}
+    min-score: ${MEM0_MIN_SCORE:0.35}
+    user-only-writes: true
+  langfuse:
+    enabled: true
+    drop-security-spans: true
+    ignored-get-prefixes:
+      - /api/blackboard/sessions
+      - /actuator
+      - /assets/
 
 management:
   tracing:
@@ -65,7 +85,9 @@ management:
       probability: 1.0
   otlp:
     tracing:
-      endpoint: ${JAEGER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+      endpoint: ${OTLP_TRACING_ENDPOINT:http://langfuse-langfuse-web-1:3000/api/public/otel/v1/traces}
+      headers:
+        Authorization: ${OTLP_TRACING_AUTH_HEADER:}
   observations:
     annotations:
       enabled: true

@@ -1,66 +1,110 @@
-# Hybrid SOA-Agentic Geo-Time MCP Server & Adaptive UI
+# geo-time-mcp-server (Adaptive City & Travel Concierge)
 
-> **Transparency Disclaimer:** Every line of Java, SQL, YAML, and HTML/JavaScript code in this repository was generated via pair-programming with **Google AI**. My role was strictly that of the **architect and systems thinker**—defining the architectural patterns, connecting the infrastructure components, testing edge cases, and diagnosing latency bottlenecks.
-
----
-
-## Overview
-
-This project demonstrates how **Service-Oriented Architecture (SOA)** principles pair with modern **Agentic AI** patterns to build a sub-second, self-hosted **Adaptive UI**.
-
-Instead of forcing every user interaction through a slow, chat-first text box, this application behaves like a deterministic web app when inputs are clear (`Gary, Indiana` -> immediate result card in ~500ms) and dynamically pops up a conversational clarification drawer only when genuine ambiguity (`Springfield` or `Franklin`) occurs.
+An enterprise **Java 21 + Spring Boot 3.4 + Spring AI 1.0** multi-agent travel and geographic intelligence service built on an event-driven **Redis Stream Blackboard**, **Mem0** cross-session episodic memory, **Milvus** city-alias RAG, **Bifrost** AI gateway routing, and **Langfuse** OpenTelemetry observability & automated LLM-as-a-Judge evaluation.
 
 ---
 
-## Architecture & Patterns Implemented
+## Architecture Overview
 
-1. **Spring AI MCP Server (`geo-time-tools`):** Exposes strongly typed Java `record` contracts (`LocationMatch`, `TimeZoneInfo`, `LocationTimeReport`) over the Model Context Protocol.
-2. **Hybrid Neuro-Symbolic Fast-Path:** Executes deterministic branching (`1` match, `2–5` virtual-thread parallel fan-out, `>5` guardrail) in compiled Java 21 bytecode while reserving the local LLM (`Qwen 2.5 7B` via **Bifrost**) for natural-language intent extraction and HITL reply normalization.
-3. **Evaluator-Optimizer Self-Reflection:** A deterministic Java validator (`validateTimeReport`) verifies IANA time zones, ISO offsets, and U.S. county split-timezone rules (such as Lake County, Indiana -> `America/Chicago`).
-4. **Stateful Human-in-the-Loop (HITL) Checkpoints:** Persists candidate lists into **PostgreSQL** (`agent_checkpoints`) when `>5` matches trigger the guardrail, allowing multi-turn pause and resume without re-querying upstream geocoding APIs.
-5. **Three-Mode Adaptive Web UI (`src/main/resources/static/index.html`):**
-   - **Mode 1 (Unambiguous):** Renders a clean, verified local-time card directly on the page.
-   - **Mode 2 (Moderate Ambiguity, 2–5 matches):** Opens a disambiguation modal with clickable state option cards.
-   - **Mode 3 (High Ambiguity, >5 matches):** Opens a conversational chat drawer bound to a PostgreSQL `checkpointId`.
+1. **Short-Term Multi-Agent State (`geotime-redis` + Redis Stream Blackboard):**
+   - Coordinates specialized agents (`GeoResolverAgent`, `TimeZoneAgent`, `SightseeingAgent`, and `SynthesizerAgent`) using optimistic locking (`mergeSlotWithRetry`) and capped 2-turn conversational history.
+   - Supports Human-in-the-Loop (`NEEDS_DISAMBIGUATION`) pauses for ambiguous U.S. city names (e.g., *Springfield*).
+2. **Long-Term Episodic Memory (`aiops-context-starter` -> `Mem0` + `pgvector`):**
+   - Uses [`aiops-context-starter`](../aiops-context-starter) (`LongTermMemoryStore`) to persist user-only facts (preventing assistant itinerary echo-chamber pollution) and retrieve top-5 semantically relevant memories (`minScore >= 0.35`).
+3. **Token-Optimized Prompt Assembly (`KvCachePromptBuilder`):**
+   - Separates immutable `[SYSTEM]` domain contracts from compact `[USER]` session projections, cutting prompt overhead by ~60–70% per turn while preserving KV-prefix cacheability.
+4. **Observability & Automated Evals (`Langfuse v3` + `Bifrost`):**
+   - Exports clean OpenTelemetry spans (`gen_ai.prompt` / `gen_ai.completion`) while filtering out Spring Security filterchain and UI polling noise.
+   - Scores live traces automatically via a Langfuse **Hallucination** LLM-as-a-Judge and includes a 10-case Golden Dataset (`evals/travel-concierge-golden.json`) for regression testing.
 
 ---
 
-## Tech Stack
+## Prerequisites
 
-- **Runtime & Framework:** Java 21 (Virtual Threads), Spring Boot 3.4+, Spring AI 1.0 (MCP Server & OpenAI-compatible `ChatClient`)
-- **AI Gateway & Local Inference:** Bifrost AI Gateway (`http://localhost:18080`) routing to Ollama (`qwen2.5:7b`)
-- **Persistence:** PostgreSQL + Spring Data JPA (`agent_checkpoints` table)
-- **Frontend:** Vanilla HTML5, Tailwind CSS, Alpine.js (`http://localhost:8083`)
+- **Docker & Docker Compose**
+- **Java 21 & Maven 3.9+** *(if building locally outside Docker)*
+- Running infrastructure services on your Docker network:
+  - **Bifrost AI Gateway** (`http://localhost:18080`, container `mcp-bifrost-gateway:8080`)
+  - **Langfuse v3** (`http://127.0.0.1:3000`)
+  - **Milvus Vector DB** (`localhost:19530`)
+  - **Temporal Server** (`aiops-temporal:7233`)
 
 ---
 
 ## Quick Start
 
-### 1. Prerequisites
-- Java 21+ and Maven
-- PostgreSQL instance with a target database (e.g., `microservice_metrics`)
-- [Ollama](https://ollama.com/) running locally with `qwen2.5:7b` pulled (`ollama pull qwen2.5:7b`)
-- [Bifrost](https://github.com/maximhq/bifrost) configured with an `ollama` provider (`allow_private_network: true`)
-
-### 2. Environment Variables
-Set the following environment variables (or adjust defaults in `src/main/resources/application.yml`):
+### 1. Build & Start Services
+Because `geo-time-mcp-server` consumes the shared [`aiops-context-starter`](../aiops-context-starter) library, `docker-compose.yml` uses the parent directory (`..`) as its build context so Stage 1 of the `Dockerfile` installs `aiops-context-starter` automatically:
 
 ```bash
-export DB_URL=jdbc:postgresql://localhost:5433/microservice_metrics
-export DB_USERNAME=metrics_writer
-export DB_PASSWORD=your_db_password
-export BIFROST_URL=http://localhost:18080
-export BIFROST_API_KEY=bifrost-local-key
-export OLLAMA_MODEL=ollama/qwen2.5:7b
+cd geo-time-mcp-server
+docker compose up -d --build
 ```
 
-### 3. Run the Application
-```bash
-mvn spring-boot:run
-```
+This starts:
+- **`geotime-redis`** (`6379`) — Blackboard state & event stream bus
+- **`mem0-pgvector`** — PostgreSQL + `pgvector` store for Mem0
+- **`mem0-server`** (`8888`) — Mem0 REST memory extraction & semantic search service
+- **`geo-time-mcp-server`** (`8083`) — Spring Boot MCP & Adaptive City Concierge web UI
 
-Open **`http://localhost:8083`** in your browser and test the four built-in scenarios:
-- **`Atlanta, Georgia`** -> Deterministic card mode (~500ms)
-- **`Gary, Indiana`** -> Split-timezone county validation (`America/Chicago`)
-- **`Springfield`** -> Parallel fan-out disambiguation modal
-- **`Franklin`** -> Guardrail pause -> PostgreSQL HITL checkpoint -> conversational chat resume
+### 2. Open the UI & Observability Dashboards
+- **Adaptive City Concierge UI:** `http://127.0.0.1:8083`
+- **Langfuse Tracing & Evals:** `http://127.0.0.1:3000`
+- **Mem0 REST API:** `http://localhost:8888/docs`
+
+---
+
+## Configuration
+
+Key environment variables configured in `docker-compose.yml` / `docker-compose.override.yml`:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SPRING_AI_OPENAI_BASE_URL` | `http://mcp-bifrost-gateway:8080` | OpenAI-compatible AI gateway endpoint |
+| `CHAT_MODEL` | `gemini/gemini-3.5-flash-lite` | Active chat model routed through Bifrost |
+| `MEM0_BASE_URL` | `http://mem0:8000` | Internal Mem0 server URL |
+| `MEM0_SEARCH_LIMIT` | `5` | Maximum top-K memories injected per turn |
+| `MEM0_MIN_SCORE` | `0.35` | Minimum cosine similarity score for memory recall |
+| `OTLP_TRACING_ENDPOINT` | `http://docker.internal` | Langfuse OTLP trace ingestion URL |
+| `OTLP_TRACING_AUTH_HEADER` | `Basic <base64(pk:sk)>` | Langfuse project Basic auth header |
+
+---
+
+## Regression Evaluation (Golden Dataset)
+
+This repository includes a 10-case Golden Dataset (`evals/travel-concierge-golden.json` and `evals/travel-concierge-golden.csv`) covering:
+- **TC-01 / TC-02:** Single-city IANA timezone grounding & cross-timezone highway routing (`EST` -> `CST`).
+- **TC-03 / TC-04:** Implicit origin recall from Mem0 (`"Plan trip to UT Austin"` & `"Plan trip Brown University"`).
+- **TC-05:** Preference constraint enforcement (local coffee shops vs. chains).
+- **TC-06 / TC-07:** Ambiguous city HITL disambiguation (`Springfield`) & short-term Blackboard follow-ups.
+- **TC-08 / TC-09 / TC-10:** Itinerary mutation anti-poisoning, `MEM0_MIN_SCORE` cutoff, and multi-tenant `userId` isolation.
+
+### Importing Into Langfuse
+1. Open Langfuse (`http://127.0.0.1:3000`) -> **Datasets** -> **`+ New dataset`** (`travel-concierge-golden`).
+2. Click **`Upload CSV`** and select `evals/travel-concierge-golden.csv`.
+3. Map `input` -> **Input**, `expectedOutput` -> **Expected Output**, and `metadata` -> **Metadata**.
+
+---
+
+## Project Structure
+
+```text
+geo-time-mcp-server/
+├── Dockerfile                          # Multi-stage build installing aiops-context-starter + app
+├── docker-compose.yml                  # Redis, Mem0, pgvector, and Spring Boot service stack
+├── evals/
+│   ├── travel-concierge-golden.json    # 10-case regression dataset (JSON)
+│   └── travel-concierge-golden.csv     # 10-case regression dataset (Langfuse CSV import)
+└── src/main/
+    ├── java/com/example/geotime/
+    │   ├── blackboard/
+    │   │   ├── agent/                  # GeoResolverAgent, TimeZoneAgent, SightseeingAgent, SynthesizerAgent
+    │   │   ├── bus/                    # RedisStreamBlackboardBus & worker loop
+    │   │   ├── memory/                 # KvCachePromptBuilder & EpisodicMemoryPromoter
+    │   │   └── store/                  # BlackboardStateStore (optimistic locking)
+    │   ├── service/                    # CityAliasRagService (Milvus)
+    │   └── tools/                      # MCP Geo & Time tools
+    └── resources/
+        ├── application.yml
+        └── static/                     # Adaptive City Concierge frontend
+```

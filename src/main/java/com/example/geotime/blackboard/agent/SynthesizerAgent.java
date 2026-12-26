@@ -2,6 +2,7 @@ package com.example.geotime.blackboard.agent;
 
 import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
 import com.example.geotime.blackboard.memory.KvCachePromptBuilder;
+import com.aiops.context.memory.LongTermMemoryStore;
 import com.example.geotime.blackboard.model.BlackboardEvent;
 import com.example.geotime.blackboard.model.BlackboardState;
 import com.example.geotime.blackboard.store.BlackboardStateStore;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Component
@@ -24,10 +26,11 @@ public class SynthesizerAgent implements BlackboardAgent {
     private final BlackboardStateStore stateStore;
     private final RedisStreamBlackboardBus streamBus;
     private final KvCachePromptBuilder promptBuilder;
+    private final LongTermMemoryStore mem0MemoryService;;
     private final ChatClient chatClient;
 
     public SynthesizerAgent(BlackboardStateStore stateStore, RedisStreamBlackboardBus streamBus) {
-        this(stateStore, streamBus, new KvCachePromptBuilder(), null);
+        this(stateStore, streamBus, new KvCachePromptBuilder(), null, null);
     }
 
     @Autowired
@@ -35,11 +38,13 @@ public class SynthesizerAgent implements BlackboardAgent {
             BlackboardStateStore stateStore,
             RedisStreamBlackboardBus streamBus,
             KvCachePromptBuilder promptBuilder,
+            @Autowired(required = false) LongTermMemoryStore mem0MemoryService,
             @Autowired(required = false) ChatClient.Builder chatClientBuilder
     ) {
         this.stateStore = stateStore;
         this.streamBus = streamBus;
         this.promptBuilder = promptBuilder;
+        this.mem0MemoryService = mem0MemoryService;
         this.chatClient = (chatClientBuilder != null) ? chatClientBuilder.build() : null;
     }
 
@@ -72,7 +77,10 @@ public class SynthesizerAgent implements BlackboardAgent {
         List<Map<String, String>> stops = (List<Map<String, String>>) time.getOrDefault("stops", List.of());
         List<Map<String, String>> places = (List<Map<String, String>>) sight.getOrDefault("places", List.of());
 
-        String answer = synthesizeWithLlm(current, stops, places, city, state, zone, localTime);
+        // 1. READ PATH: Retrieve Alice's deduplicated long-term preferences & trip facts from Mem0
+        List<String> mem0Memories = fetchMem0Memories(event.userId(), current.query());
+
+        String answer = synthesizeWithLlm(current, mem0Memories, stops, places, city, state, zone, localTime);
 
         Map<String, Object> synthesisSlot = Map.of(
                 "answer", answer,
@@ -81,7 +89,8 @@ public class SynthesizerAgent implements BlackboardAgent {
                 "timeZone", zone,
                 "localTime", localTime,
                 "stops", stops,
-                "places", places
+                "places", places,
+                "mem0MemoriesUsed", mem0Memories
         );
 
         stateStore.mergeSlotWithRetry(
@@ -103,7 +112,11 @@ public class SynthesizerAgent implements BlackboardAgent {
                 }
         );
 
-        log.info("[{}] Synthesized multi-agent reply for session={} ({} stops)", agentName(), event.sessionId(), stops.size());
+        log.info("[{}] Synthesized multi-agent reply for session={} ({} stops, {} mem0 memories)",
+                agentName(), event.sessionId(), stops.size(), mem0Memories.size());
+
+        // 2. WRITE PATH: Asynchronously extract facts & resolve itinerary updates in Mem0
+        persistTurnToMem0Async(event.userId(), current.query(), answer);
 
         streamBus.publish(BlackboardEvent.of(
                 event.sessionId(), event.userId(), EVENT_BLACKBOARD_RESOLVED,
@@ -111,23 +124,64 @@ public class SynthesizerAgent implements BlackboardAgent {
         ));
     }
 
+    private List<String> fetchMem0Memories(String userId, String query) {
+        if (mem0MemoryService == null || userId == null || userId.isBlank()) {
+            return List.of();
+        }
+        try {
+            return mem0MemoryService.searchMemories(userId, query, 5);
+        } catch (Exception e) {
+            log.warn("[{}] Mem0 search fallback for user={}: {}", agentName(), userId, e.getMessage());
+            return List.of();
+        }
+    }
+
+    private void persistTurnToMem0Async(String userId, String userQuery, String assistantReply) {
+        if (mem0MemoryService == null || userId == null || userId.isBlank()) {
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                mem0MemoryService.addConversationTurn(userId, userQuery, assistantReply);
+                log.debug("[{}] Persisted turn to Mem0 for user={}", agentName(), userId);
+            } catch (Exception e) {
+                log.warn("[{}] Async Mem0 write failed for user={}: {}", agentName(), userId, e.getMessage());
+            }
+        });
+    }
+
     private String synthesizeWithLlm(
             BlackboardState current,
+            List<String> mem0Memories,
             List<Map<String, String>> stops,
             List<Map<String, String>> places,
             String city, String state, String zone, String localTime
     ) {
         if (chatClient != null) {
-            try {
-                String kvPrompt = promptBuilder.buildPrompt(current, List.of());
-                String reply = chatClient.prompt()
-                        .system(promptBuilder.staticPrefix() + "\nWrite a helpful, concise natural-language travel & local-time response grounded strictly in the resolved Blackboard slots below.")
-                        .user(kvPrompt)
-                        .call()
-                        .content();
-                if (reply != null && !reply.isBlank()) return reply.trim();
-            } catch (Exception e) {
-                log.warn("[{}] LLM synthesis fallback: {}", agentName(), e.getMessage());
+            String systemPrompt = promptBuilder.staticPrefix()
+                    + "\nWrite a helpful, concise natural-language travel & local-time response grounded strictly in the resolved Blackboard slots and user memories below.";
+            String kvPrompt = promptBuilder.buildPrompt(current, mem0Memories);
+
+            // Retry once if Bifrost/Gemini returns an empty content block
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    var chatResponse = chatClient.prompt()
+                            .system(systemPrompt)
+                            .user(kvPrompt)
+                            .call()
+                            .chatResponse();
+                    String reply = (chatResponse != null
+                            && chatResponse.getResult() != null
+                            && chatResponse.getResult().getOutput() != null)
+                            ? chatResponse.getResult().getOutput().getText()
+                            : null;
+                    if (reply != null && !reply.isBlank()) {
+                        return reply.trim();
+                    }
+                    log.warn("[{}] Empty LLM content on attempt {} for session={}", agentName(), attempt, current.sessionId());
+                } catch (Exception e) {
+                    log.warn("[{}] LLM synthesis attempt {} failed: {}", agentName(), attempt, e.getMessage());
+                }
             }
         }
         String stopsSummary = stops.isEmpty()

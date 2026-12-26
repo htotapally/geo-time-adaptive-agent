@@ -1,25 +1,20 @@
-# Stage 1: Build the Spring Boot fat JAR
+# Stage 1: Install shared aiops-context-starter & build geo-time-mcp-server
 FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
 WORKDIR /build
 
-COPY pom.xml .
-RUN mvn dependency:go-offline -B
+# 1. Build and install aiops-context-starter into container's ~/.m2
+COPY aiops-context-starter/pom.xml aiops-context-starter/pom.xml
+COPY aiops-context-starter/src aiops-context-starter/src
+RUN mvn -f aiops-context-starter/pom.xml clean install -DskipTests -B
 
-COPY src ./src
-RUN mvn clean package -DskipTests -B
+# 2. Build geo-time-mcp-server
+COPY geo-time-mcp-server/pom.xml geo-time-mcp-server/pom.xml
+COPY geo-time-mcp-server/src geo-time-mcp-server/src
+RUN mvn -f geo-time-mcp-server/pom.xml clean package -DskipTests -B
 
-# Stage 2: Lightweight JRE runtime
+# Stage 2: Runtime image
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-
-RUN addgroup -S spring && adduser -S spring -G spring
-USER spring:spring
-
-COPY --from=builder /build/target/*.jar app.jar
-
-ENV SERVER_PORT=8083 \
-    JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
-
+COPY --from=builder /build/geo-time-mcp-server/target/*.jar app.jar
 EXPOSE 8083
-
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

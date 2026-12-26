@@ -2,6 +2,7 @@ package com.example.geotime.web;
 
 import com.example.geotime.blackboard.memory.EpisodicMemoryPromoter;
 import com.example.geotime.blackboard.model.BlackboardState;
+import com.example.geotime.blackboard.service.DisambiguationService;
 import com.example.geotime.blackboard.store.BlackboardStateStore;
 import com.example.geotime.security.CurrentUserProvider;
 import com.example.geotime.security.UserContext;
@@ -29,17 +30,20 @@ public class BlackboardSessionController {
     private final CurrentUserProvider currentUserProvider;
     private final WorkflowClient workflowClient;
     private final EpisodicMemoryPromoter episodicMemoryPromoter;
+    private final DisambiguationService disambiguationService;
 
     public BlackboardSessionController(
             BlackboardStateStore stateStore,
             CurrentUserProvider currentUserProvider,
             WorkflowClient workflowClient,
-            EpisodicMemoryPromoter episodicMemoryPromoter
+            EpisodicMemoryPromoter episodicMemoryPromoter,
+            DisambiguationService disambiguationService
     ) {
         this.stateStore = stateStore;
         this.currentUserProvider = currentUserProvider;
         this.workflowClient = workflowClient;
         this.episodicMemoryPromoter = episodicMemoryPromoter;
+        this.disambiguationService = disambiguationService;
     }
 
     @PostMapping("/query")
@@ -61,7 +65,7 @@ public class BlackboardSessionController {
                 WorkflowOptions.newBuilder()
                         .setTaskQueue(TemporalWorkerConfig.TASK_QUEUE)
                         .setWorkflowId(wfId)
-                        .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY)
+                        .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE)
                         .build()
         );
         WorkflowClient.start(workflow::runSession, user.userId(), sessionId, request.query().trim());
@@ -95,11 +99,7 @@ public class BlackboardSessionController {
             @RequestBody Map<String, Object> chosenLocation
     ) {
         UserContext user = currentUserProvider.currentUser();
-        BlackboardState state = stateStore.load(user.userId(), sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("Blackboard session not found for tenant: " + sessionId));
-        String wfId = String.valueOf(state.slots().getOrDefault("workflowId", "geotime-" + sessionId + "-v1"));
-        GeoTimeBlackboardWorkflow stub = workflowClient.newWorkflowStub(GeoTimeBlackboardWorkflow.class, wfId);
-        stub.selectDisambiguatedLocation(chosenLocation);
+        String wfId = disambiguationService.disambiguate(user.userId(), sessionId, chosenLocation);
         return ResponseEntity.ok(Map.of("workflowId", wfId, "status", "SIGNALED"));
     }
 }

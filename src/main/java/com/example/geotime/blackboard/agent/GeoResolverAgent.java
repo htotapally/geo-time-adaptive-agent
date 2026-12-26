@@ -1,7 +1,7 @@
 package com.example.geotime.blackboard.agent;
 
 import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
-import com.example.geotime.blackboard.memory.EpisodicMemoryPromoter;
+import com.aiops.context.memory.LongTermMemoryStore;
 import com.example.geotime.blackboard.model.BlackboardEvent;
 import com.example.geotime.blackboard.model.BlackboardState;
 import com.example.geotime.blackboard.store.BlackboardStateStore;
@@ -39,6 +39,7 @@ public class GeoResolverAgent implements BlackboardAgent {
     private final BlackboardStateStore stateStore;
     private final RedisStreamBlackboardBus streamBus;
     private final ObjectMapper objectMapper;
+    private final LongTermMemoryStore mem0MemoryService;
     private final ChatClient chatClient;
 
     public GeoResolverAgent(GeoTimeTools geoTimeTools, BlackboardStateStore stateStore, RedisStreamBlackboardBus streamBus) {
@@ -50,13 +51,14 @@ public class GeoResolverAgent implements BlackboardAgent {
             GeoTimeTools geoTimeTools,
             BlackboardStateStore stateStore,
             RedisStreamBlackboardBus streamBus,
-            EpisodicMemoryPromoter episodicMemoryPromoter,
+            @Autowired(required = false) LongTermMemoryStore mem0MemoryService,
             ObjectMapper objectMapper,
             @Autowired(required = false) ChatClient.Builder chatClientBuilder
     ) {
         this.geoTimeTools = geoTimeTools;
         this.stateStore = stateStore;
         this.streamBus = streamBus;
+        this.mem0MemoryService = mem0MemoryService;
         this.objectMapper = objectMapper;
         this.chatClient = (chatClientBuilder != null) ? chatClientBuilder.build() : null;
     }
@@ -77,13 +79,21 @@ public class GeoResolverAgent implements BlackboardAgent {
         Map<String, Object> priorGeo = (Map<String, Object>) slots.getOrDefault("priorGeo", slots.get("geo"));
         List<Map<String, String>> chatHistory = (List<Map<String, String>>) slots.getOrDefault("chatHistory", List.of());
 
-        List<Map<String, String>> plannedStops = extractCitiesWithLlm(rawQuery, priorGeo, chatHistory);
+        List<String> mem0Hints = List.of();
+        if (mem0MemoryService != null && event.userId() != null && !event.userId().isBlank()) {
+            try {
+                mem0Hints = mem0MemoryService.searchMemories(event.userId(), rawQuery, 2);
+            } catch (Exception e) {
+                log.debug("[{}] Mem0 lookup skipped: {}", agentName(), e.getMessage());
+            }
+        }
+
+        List<Map<String, String>> plannedStops = extractCitiesWithLlm(rawQuery, priorGeo, chatHistory, mem0Hints);
         List<Map<String, Object>> resolvedCities = new ArrayList<>();
 
         String lowerQuery = rawQuery.toLowerCase();
         String priorState = priorGeo != null ? String.valueOf(priorGeo.getOrDefault("state", "")).toLowerCase() : "";
-        List<String> recalledEpisodes = List.of();
-        String episodicText = "";
+        String episodicText = String.join(" ", mem0Hints).toLowerCase();
         for (Map<String, String> stop : plannedStops) {
             String city = stop.getOrDefault("city", "").trim();
             String stateHint = stop.getOrDefault("state", "").trim();
@@ -98,7 +108,6 @@ public class GeoResolverAgent implements BlackboardAgent {
             if (city.isBlank()) continue;
             List<LocationMatch> matches = geoTimeTools.lookupLocation(city);
             if (!matches.isEmpty()) {
-                // Adaptive HITL Disambiguation: when user asks about 1 city with no state and multiple states exist
                 if (plannedStops.size() == 1 && stateHint.isBlank() && matches.size() > 1) {
                     Map<String, Map<String, Object>> byState = new LinkedHashMap<>();
                     for (LocationMatch m : matches) {
@@ -152,18 +161,41 @@ public class GeoResolverAgent implements BlackboardAgent {
         streamBus.publish(BlackboardEvent.of(event.sessionId(), event.userId(), EVENT_GEO_RESOLVED, agentName(), event.traceparent(), geoSlot));
     }
 
-    private List<Map<String, String>> extractCitiesWithLlm(String query, Map<String, Object> priorGeo, List<Map<String, String>> chatHistory) {
+    private List<Map<String, String>> extractCitiesWithLlm(
+            String query, Map<String, Object> priorGeo, List<Map<String, String>> chatHistory, List<String> mem0Hints) {
         if (chatClient != null) {
             try {
                 StringBuilder prompt = new StringBuilder();
-                if (!chatHistory.isEmpty()) {
-                    prompt.append("Conversation history:\n");
-                    for (Map<String, String> t : chatHistory) prompt.append("- ").append(t.get("role")).append(": ").append(t.get("text")).append("\n");
+                if (!mem0Hints.isEmpty()) {
+                    prompt.append("User profile & location facts:\n");
+                    for (String hint : mem0Hints) prompt.append("- ").append(hint).append("\n");
                 }
-                if (priorGeo != null) prompt.append("Prior resolved stops: ").append(priorGeo.getOrDefault("cities", priorGeo)).append("\n");
+                if (!chatHistory.isEmpty()) {
+                    int fromIdx = Math.max(0, chatHistory.size() - 2);
+                    prompt.append("Recent conversation (last 2 messages):\n");
+                    for (Map<String, String> t : chatHistory.subList(fromIdx, chatHistory.size())) {
+                        String text = String.valueOf(t.getOrDefault("text", ""));
+                        if ("assistant".equalsIgnoreCase(t.get("role")) && text.length() > 140) {
+                            text = text.substring(0, 140) + "...";
+                        }
+                        prompt.append("- ").append(t.get("role")).append(": ").append(text).append("\n");
+                    }
+                }
+                if (priorGeo != null && priorGeo.get("cities") instanceof List<?> rawCities) {
+                    List<String> compactStops = rawCities.stream()
+                            .filter(Map.class::isInstance)
+                            .map(m -> ((Map<?, ?>) m).get("city") + ", " + ((Map<?, ?>) m).get("state"))
+                            .toList();
+                    if (!compactStops.isEmpty()) {
+                        prompt.append("Prior resolved stops: ").append(compactStops).append("\n");
+                    }
+                }
                 prompt.append("Current user query: ").append(query);
 
-                String raw = chatClient.prompt().system(ROUTE_PROMPT).user(prompt.toString()).call().content();
+                var chatResponse = chatClient.prompt().system(ROUTE_PROMPT).user(prompt.toString()).call().chatResponse();
+                String raw = (chatResponse != null && chatResponse.getResult() != null && chatResponse.getResult().getOutput() != null)
+                        ? chatResponse.getResult().getOutput().getText()
+                        : null;
                 log.info("[{}] Raw LLM route response: {}", agentName(), raw);
                 String cleaned = raw == null ? "" : raw.replaceAll("```json|```", "").trim();
                 int s = cleaned.indexOf('['), e = cleaned.lastIndexOf(']');

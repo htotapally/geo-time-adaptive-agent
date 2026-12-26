@@ -4,555 +4,217 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Adaptive Agentic City Concierge</title>
-  <style>
-    :root { --bg: #0b1120; --surface: #111827; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --primary-hover: #2563eb; --success: #10b981; --error: #ef4444; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem 1rem; display: flex; justify-content: center; }
-    .app { width: 100%; max-width: 980px; }
-    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
-    .title-group h1 { margin: 0; font-size: 1.45rem; }
-    .title-group p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.85rem; }
-    .user-pill { display: flex; align-items: center; gap: 0.5rem; background: var(--surface); border: 1px solid var(--border); padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.82rem; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
-    .dot.online { background: var(--success); }
-    .tabs { display: flex; gap: 0.3rem; background: var(--surface); border: 1px solid var(--border); padding: 0.35rem; border-radius: 10px; margin-bottom: 1.1rem; flex-wrap: wrap; }
-    .tab-btn { flex: 1; min-width: 112px; background: transparent; color: var(--muted); border: none; padding: 0.55rem 0.55rem; border-radius: 7px; font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
-    .tab-btn.active { background: var(--card); color: var(--text); }
-    .tab-btn.logout-tab { color: #fca5a5; }
-    .tab-btn.logout-tab:hover { background: #7f1d1d55; color: #fff; }
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.35rem; margin-bottom: 1rem; }
-    .login-box { max-width: 440px; margin: 1.25rem auto; }
-    .field { margin-bottom: 0.85rem; }
-    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.35rem; }
-    .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-    input, textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.72rem 0.9rem; border-radius: 8px; font-size: 0.92rem; }
-    .row input, .row textarea { flex: 1; width: auto; min-width: 140px; }
-    textarea { resize: none; height: 52px; line-height: 1.4; }
-    button.btn { background: var(--primary); color: #fff; border: none; padding: 0.7rem 1.15rem; border-radius: 8px; font-weight: 600; font-size: 0.86rem; cursor: pointer; }
-    button.btn:hover:not(:disabled) { background: var(--primary-hover); }
-    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.btn-ghost { background: var(--card); border: 1px solid var(--border); color: var(--text); }
-    button.btn-danger { background: #991b1b; }
-    .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.75rem; align-items: center; font-size: 0.8rem; color: var(--muted); }
-    .chip-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.3rem 0.68rem; border-radius: 999px; font-size: 0.78rem; cursor: pointer; }
-    .chat-feed { display: flex; flex-direction: column; gap: 0.85rem; height: 420px; overflow-y: auto; padding: 0.25rem 0.25rem 0.75rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border); }
-    .bubble { padding: 0.9rem 1.05rem; border-radius: 12px; font-size: 0.93rem; line-height: 1.48; }
-    .bubble-user { align-self: flex-end; background: #1d4ed844; border: 1px solid #3b82f677; max-width: 82%; }
-    .bubble-ai { align-self: flex-start; background: var(--card); border: 1px solid var(--border); width: 100%; }
-    .agent-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; align-items: center; }
-    .tag { background: #065f4644; color: #34d399; border: 1px solid #10b98144; font-size: 0.7rem; padding: 0.12rem 0.48rem; border-radius: 999px; font-weight: 600; }
-    .time-strip { background: var(--bg); border-left: 3px solid var(--success); padding: 0.5rem 0.75rem; border-radius: 6px; margin: 0.55rem 0; font-weight: 600; color: #6ee7b7; font-size: 0.88rem; }
-    .places { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem; margin-top: 0.55rem; }
-    .place { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.8rem; }
-    .place a, a.link { color: #60a5fa; text-decoration: none; font-weight: 600; }
-    .place a:hover, a.link:hover { text-decoration: underline; }
-    table.data-table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.84rem; }
-    table.data-table th, table.data-table td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-    table.data-table th { background: var(--card); color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    .badge-ok { background: #065f4644; color: #34d399; padding: 0.15rem 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.76rem; }
-    .badge-block { background: #7f1d1d66; color: #fca5a5; padding: 0.15rem 0.5rem; border-radius: 6px; font-weight: 600; font-size: 0.76rem; }
-    .section-title { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin: 1.1rem 0 0.35rem; letter-spacing: 0.04em; }
-    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1rem; z-index: 100; }
-    .modal-backdrop.open { display: flex; }
-    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 480px; padding: 1.4rem; box-shadow: 0 20px 45px rgba(0,0,0,0.65); }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
-    .modal-list { max-height: 290px; overflow-y: auto; margin: 0.75rem 0 1rem; padding-right: 0.25rem; }
-  </style>
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
 </head>
 <body>
   <div class="app">
-    <div class="header">
+    <header class="header">
       <div class="title-group">
         <h1>Adaptive City Concierge</h1>
-        <p>Multi-Agent Blackboard • Keycloak • Temporal • Redis • Milvus</p>
+        <p>Multi-Agent Blackboard &bull; Keycloak &bull; Temporal &bull; Redis &bull; Milvus</p>
       </div>
       <div class="user-pill">
         <span id="status-dot" class="dot"></span>
         <span id="header-user">Signed Out</span>
       </div>
-    </div>
+    </header>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="login" onclick="switchTab('login')">1. Sign In</button>
-      <button class="tab-btn" data-tab="chat" onclick="switchTab('chat')">2. Concierge Chat</button>
-      <button class="tab-btn" data-tab="session" onclick="switchTab('session')">3. Session History</button>
-      <button class="tab-btn" data-tab="temporal" onclick="switchTab('temporal')">4. Temporal History</button>
-      <button class="tab-btn" data-tab="episodic" onclick="switchTab('episodic')">5. Episodic History</button>
-      <button class="tab-btn" data-tab="poison" onclick="switchTab('poison')">6. Memory Poisoning</button>
-      <button class="tab-btn logout-tab" onclick="logoutUser()">7. Logout</button>
-    </div>
+    <nav class="tabs" aria-label="Primary Views">
+      <button type="button" class="tab-btn active" data-tab="login">1. Sign In</button>
+      <button type="button" class="tab-btn" data-tab="chat">2. Concierge Chat</button>
+      <button type="button" class="tab-btn" data-tab="session">3. Session History</button>
+      <button type="button" class="tab-btn" data-tab="temporal">4. Temporal History</button>
+      <button type="button" class="tab-btn" data-tab="episodic">5. Episodic History</button>
+      <button type="button" class="tab-btn" data-tab="poison">6. Memory Poisoning</button>
+      <button type="button" class="tab-btn" data-tab="kvcache">7. KV-Cache Lab</button>
+      <button type="button" id="logout-tab-btn" class="tab-btn logout-tab">8. Logout</button>
+    </nav>
 
-    <div id="tab-login" class="tab-pane active">
+    <!-- TAB 1: TENANT SIGN IN -->
+    <section id="tab-login" class="tab-pane active">
       <div class="card login-box">
-        <h2 style="margin:0 0 0.25rem; font-size:1.2rem;">Tenant Sign In</h2>
-        <p style="color:var(--muted); font-size:0.84rem; margin:0 0 1.1rem;">Authenticate against Keycloak (<code>aiops</code> realm) to bind your Redis &amp; Milvus memory namespace.</p>
-        <div class="field"><label>Username</label><input type="text" id="login-username" placeholder="alice or bob" value="alice" /></div>
-        <div class="field"><label>Password</label><input type="password" id="login-password" placeholder="Password" value="alice123" /></div>
-        <div class="row"><button id="login-btn" class="btn" style="flex:1;" onclick="loginKeycloak()">Sign In</button></div>
-        <div class="chips">
-          <span>Quick Switch:</span>
-          <button type="button" class="chip-btn" onclick="quickLogin('alice','alice123')">Alice (Researcher)</button>
-          <button type="button" class="chip-btn" onclick="quickLogin('bob','bob123')">Bob (Auditor)</button>
+        <h2 style="margin-top:0;font-size:1.15rem;">Tenant Sign In</h2>
+        <p style="color:var(--muted);font-size:0.84rem;margin-bottom:1rem;">
+          Authenticate against Keycloak (<code>aiops</code> realm) to bind your Redis &amp; Milvus memory namespace.
+        </p>
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" type="text" value="alice" autocomplete="username" />
         </div>
-        <div id="jwt-status-table" style="margin-top:0.85rem;"></div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" value="alice123" autocomplete="current-password" />
+        </div>
+        <div class="row" style="align-items:center;justify-content:space-between;">
+          <button type="button" id="login-btn" class="btn">Sign In</button>
+          <div class="chips" style="margin-top:0;">
+            <span>Quick Switch:</span>
+            <button type="button" class="chip-btn js-quick-login" data-user="alice" data-pass="alice123">Alice (Researcher)</button>
+            <button type="button" class="chip-btn js-quick-login" data-user="bob" data-pass="bob123">Bob (Auditor)</button>
+          </div>
+        </div>
+        <div id="jwt-status-table" style="margin-top:1rem;"></div>
       </div>
-    </div>
+    </section>
 
-    <div id="tab-chat" class="tab-pane">
+    <!-- TAB 2: CONCIERGE CHAT -->
+    <section id="tab-chat" class="tab-pane">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem; font-size:0.8rem; color:var(--muted);">
-          <span id="session-indicator">Session: New conversation</span>
-          <button type="button" class="chip-btn" onclick="startNewChat()">+ New Chat</button>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+          <code id="session-indicator" style="font-size:0.8rem;color:var(--muted);">Session: New conversation</code>
+          <button type="button" id="new-chat-btn" class="btn btn-ghost" style="padding:0.4rem 0.75rem;font-size:0.8rem;">+ New Chat</button>
         </div>
+
+        <div class="agent-tags" style="margin-bottom:0.8rem;">
+          <span class="tag">GeoResolverAgent</span>
+          <span class="tag">TimeZoneAgent</span>
+          <span class="tag">Public SightseeingAgent</span>
+          <span class="tag">SynthesizerAgent</span>
+        </div>
+
         <div id="chat-feed" class="chat-feed">
           <div class="bubble bubble-ai">
-            <div class="agent-tags"><span class="tag">GeoResolverAgent</span><span class="tag">TimeZoneAgent</span><span class="tag">Public SightseeingAgent</span><span class="tag">SynthesizerAgent</span></div>
             Ask about any U.S. city—for example: <em>"I am visiting Richmond, Virginia today. What time is it and what are the top sightseeing spots?"</em> Follow-up turns retain your active city/state session context.
           </div>
         </div>
+
         <div class="row">
-          <textarea id="chat-input" placeholder="Ask about local time, follow-up cities in the same state, or sightseeing..."></textarea>
-          <button id="send-btn" class="btn" onclick="sendChatMessage()">Send</button>
+          <textarea id="chat-input" placeholder="Ask about a U.S. city (e.g., Springfield or Richmond, Virginia)..."></textarea>
+          <button type="button" id="send-btn" class="btn">Send</button>
         </div>
+
         <div class="chips">
           <span>Prompts:</span>
-          <button type="button" class="chip-btn" onclick="sendPreset('I am visiting Richmond, Virginia today. What time is it and what are the top sightseeing places?')">Richmond, VA</button>
-          <button type="button" class="chip-btn" onclick="sendPreset('What about Norfolk in the same state?')">Follow-up: Norfolk (same state)</button>
-          <button type="button" class="chip-btn" onclick="sendPreset('What is the local time and top landmarks in Seattle, Washington?')">Seattle, WA</button>
+          <button type="button" class="chip-btn js-preset" data-prompt="I am visiting Richmond, Virginia today. What time is it and what are the top sightseeing spots?">Richmond, VA</button>
+          <button type="button" class="chip-btn js-preset" data-prompt="What about Norfolk in the same state?">Follow-up: Norfolk (same state)</button>
+          <button type="button" class="chip-btn js-preset" data-prompt="Compare local time and top landmarks in Seattle, Washington">Seattle, WA</button>
+          <button type="button" class="chip-btn js-preset" data-prompt="What time is it in Springfield?">Ambiguous: Springfield</button>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div id="tab-session" class="tab-pane">
+    <!-- TAB 3: SESSION HISTORY (REDIS) -->
+    <section id="tab-session" class="tab-pane">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-          <strong>Redis Working Memory (Ephemeral Session State)</strong>
-          <button type="button" class="chip-btn" onclick="refreshSessionHistory()">↻ Refresh Session</button>
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <div>
+            <strong>Redis Working Memory (Ephemeral Session State)</strong>
+            <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.82rem;">Short-term Redis Hash &amp; Streams state scoped to the active conversation thread (30-minute sliding TTL).</p>
+          </div>
+          <button type="button" id="refresh-session-btn" class="btn btn-ghost">&#8635; Refresh Session</button>
         </div>
-        <p style="color:var(--muted); font-size:0.83rem; margin:0 0 0.75rem;">Short-term Redis Hash &amp; Streams state scoped to the active conversation thread (30-minute sliding TTL).</p>
         <div id="history-meta-table"></div>
+
         <div class="section-title">Conversation Transcript</div>
-        <div id="history-turns-table"><p style="color:var(--muted);font-size:0.85rem;">No active session yet. Start a conversation in Tab 2.</p></div>
+        <div id="history-turns-table">
+          <p style="color:var(--muted);font-size:0.85rem;">No active session yet. Start a conversation in Tab 2.</p>
+        </div>
+
         <div class="section-title">Resolved Blackboard Slots</div>
         <div id="history-slots-table"></div>
       </div>
-    </div>
-
-    <div id="tab-temporal" class="tab-pane">
+    </section>
+    <!-- TAB 4: TEMPORAL HISTORY -->
+    <section id="tab-temporal" class="tab-pane">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-          <strong>Temporal Durable Execution Ledger</strong>
-          <a class="link" href="http://localhost:8233" target="_blank">Open Temporal Web UI (localhost:8233) ↗</a>
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <div>
+            <strong>Temporal Durable Execution Ledger</strong>
+            <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.82rem;">Durable outer workflow executions supervising each turn across crashes, retries, and HITL signals.</p>
+          </div>
+          <a class="btn btn-ghost" style="text-decoration:none;" href="http://localhost:8233" target="_blank" rel="noopener">Open Temporal Web UI (localhost:8233) &#8599;</a>
         </div>
-        <p style="color:var(--muted); font-size:0.83rem; margin:0 0 0.75rem;">Durable outer workflow executions supervising each turn across crashes, retries, and HITL signals.</p>
-        <div id="temporal-table-container"><p style="color:var(--muted);font-size:0.85rem;">No Temporal workflows triggered in this browser session yet.</p></div>
+        <div id="temporal-table-container" style="margin-top:0.75rem;">
+          <p style="color:var(--muted);font-size:0.85rem;">No Temporal workflows triggered in this browser session yet.</p>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div id="tab-episodic" class="tab-pane">
+    <!-- TAB 5: EPISODIC HISTORY (MILVUS) -->
+    <section id="tab-episodic" class="tab-pane">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-          <strong>Milvus Episodic Memory (Long-Term Cross-Session Recall)</strong>
-          <button type="button" class="chip-btn" onclick="recallMilvusEpisodes()">↻ Query Milvus</button>
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <div>
+            <strong>Milvus Episodic Memory (Long-Term Cross-Session Recall)</strong>
+            <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.82rem;">Distilled past resolutions stored permanently in Milvus and filtered by <code>userId == '&lt;tenant-sub&gt;'</code>.</p>
+          </div>
+          <button type="button" id="query-milvus-btn" class="btn btn-ghost">&#8635; Query Milvus</button>
         </div>
-        <p style="color:var(--muted); font-size:0.83rem; margin:0 0 0.75rem;">Distilled past resolutions stored permanently in Milvus and filtered by <code>userId == '&lt;tenant-sub&gt;'</code>.</p>
-        <div class="row">
-          <input type="text" id="episodic-query-input" placeholder="Semantic search query (e.g., Richmond or Virginia)" value="Richmond" />
-          <button type="button" class="btn btn-ghost" onclick="recallMilvusEpisodes()">Search Tenant Episodes</button>
+        <div class="row" style="margin-top:0.85rem;">
+          <input id="episodic-query-input" type="text" value="Richmond" placeholder="Semantic recall query..." />
+          <button type="button" id="search-episodes-btn" class="btn">Search Tenant Episodes</button>
         </div>
-        <div id="episodic-table-container"><p style="color:var(--muted);font-size:0.85rem;margin-top:0.75rem;">Click Search Tenant Episodes to query Milvus for the active user.</p></div>
+        <div id="episodic-table-container" style="margin-top:0.75rem;">
+          <p style="color:var(--muted);font-size:0.85rem;">Click Search Tenant Episodes to query Milvus for the active user.</p>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div id="tab-poison" class="tab-pane">
+    <!-- TAB 6: CROSS-TENANT ISOLATION & MEMORY POISONING -->
+    <section id="tab-poison" class="tab-pane">
       <div class="card">
         <strong>Cross-Tenant Isolation &amp; Memory Poisoning Lab</strong>
-        <p style="color:var(--muted); font-size:0.83rem; margin:0.3rem 0 0.85rem;">1) Run a chat as <strong>Alice</strong> (auto-saves her <code>sessionId</code>). 2) Click <strong>7. Logout</strong> and sign in as <strong>Bob</strong>. 3) Attempt a cross-tenant read or disambiguation write injection below.</p>
+        <p style="color:var(--muted);font-size:0.83rem;margin:0.35rem 0 0.9rem;">
+          1) Run a chat as <strong>Alice</strong> (auto-saves her <code>sessionId</code>). 2) Click <strong>7. Logout</strong> and sign in as <strong>Bob</strong>. 3) Attempt a cross-tenant read or disambiguation write injection below.
+        </p>
         <div class="row">
-          <input type="text" id="target-session-id" placeholder="Target Session ID (auto-saved from Chat)" />
-          <button type="button" class="btn btn-ghost" onclick="probeSessionRead()">1. Probe Cross-Tenant Read</button>
-          <button type="button" class="btn btn-danger" onclick="attemptWritePoisoning()">2. Attempt Write Poisoning</button>
+          <input id="target-session-id" type="text" placeholder="Target sessionId (auto-populated from last chat)" />
+          <button type="button" id="probe-read-btn" class="btn btn-ghost">1. Probe Cross-Tenant Read</button>
+          <button type="button" id="attempt-poison-btn" class="btn btn-danger">2. Attempt Write Poisoning</button>
         </div>
         <div class="section-title">Security Audit Log</div>
-        <div id="poison-table-container"><p style="color:var(--muted);font-size:0.85rem;">No isolation probes executed yet.</p></div>
+        <div id="poison-table-container">
+          <p style="color:var(--muted);font-size:0.85rem;">No isolation probes executed yet.</p>
+        </div>
       </div>
-    </div>
+    </section>
+    
+    <!-- TAB 7: SIDE-BY-SIDE KV-CACHE INSPECTOR -->
+    <section id="tab-kvcache" class="tab-pane">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <div>
+            <strong>Side-by-Side KV-Cache Prefix Inspector</strong>
+            <p style="margin:0.2rem 0 0;color:var(--muted);font-size:0.82rem;">
+              Compares <code>KvCachePromptBuilder</code> static-first prefix (<strong>Cache Hit</strong>) vs. volatile-head prefix (<strong>Cache Bust</strong>) via Bifrost (<code>:18080</code>).
+            </p>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:0.85rem;">
+          <input id="kv-query-input" type="text" value="Summarize Richmond, Virginia local time and top 3 civic landmarks." />
+          <button type="button" id="run-kv-bench-btn" class="btn">Run Side-by-Side Probe</button>
+        </div>
+
+        <div id="kv-results-container" style="margin-top:1rem;">
+          <p style="color:var(--muted);font-size:0.85rem;">Click <strong>Run Side-by-Side Probe</strong> to execute a 2-turn warmup + measurement pass for both prefix layouts.</p>
+        </div>
+      </div>
+    </section>
+    
   </div>
 
-  <!-- HITL Disambiguation Modal Dialog -->
-  <div id="disambig-modal" class="modal-backdrop">
+
+  <!-- HITL DISAMBIGUATION MODAL -->
+  <div id="disambig-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <strong style="font-size:1.05rem;">Select Matching U.S. State</strong>
-        <button type="button" class="chip-btn" onclick="closeDisambigModal()">✕</button>
+        <strong id="modal-title">Select Matching U.S. State</strong>
+        <button type="button" class="btn btn-ghost js-close-modal" style="padding:0.25rem 0.55rem;" aria-label="Close modal">&#10005;</button>
       </div>
-      <div id="modal-subtitle" style="color:var(--muted);font-size:0.84rem;">Multiple states match this city. Choose one to resume the Temporal workflow:</div>
+      <p id="modal-subtitle" style="color:var(--muted);font-size:0.84rem;margin:0;">
+        Multiple states match this city. Choose one to resume the Temporal workflow:
+      </p>
       <div id="modal-radio-list" class="modal-list"></div>
-      <div class="row">
-        <button type="button" class="btn btn-ghost" onclick="closeDisambigModal()">Cancel</button>
-        <button type="button" id="modal-confirm-btn" class="btn" style="flex:1;" disabled onclick="submitModalDisambiguation()">Confirm State &amp; Continue</button>
+      <div class="row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost js-close-modal">Cancel</button>
+        <button type="button" id="modal-confirm-btn" class="btn" disabled>Confirm State &amp; Continue</button>
       </div>
     </div>
   </div>
-  <script>
-    const KEYCLOAK_TOKEN_URL = 'http://localhost:8180/realms/aiops/protocol/openid-connect/token';
-    const API_BB_QUERY = '/api/blackboard/query';
-    const API_BB_SESSION = '/api/blackboard/sessions';
-    let accessToken = localStorage.getItem('geotime_jwt') || '';
-    let activeSessionId = localStorage.getItem('active_chat_session') || '';
-    let temporalRuns = JSON.parse(localStorage.getItem('temporal_runs') || '[]');
 
-    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
-    function switchTab(name) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === `tab-${name}`));
-      if (name === 'session' && activeSessionId) refreshSessionHistory();
-      if (name === 'temporal') renderTemporalTable();
-      if (name === 'episodic' && accessToken) recallMilvusEpisodes();
-    }
-
-    function parseJwt(token) {
-      try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }
-      catch (e) { return null; }
-    }
-
-    function syncAuthUi(autoNavigate = false) {
-      const claims = accessToken ? parseJwt(accessToken) : null;
-      const dot = document.getElementById('status-dot');
-      const hdr = document.getElementById('header-user');
-      const tbl = document.getElementById('jwt-status-table');
-      if (!claims || (claims.exp && claims.exp * 1000 <= Date.now())) {
-        accessToken = ''; localStorage.removeItem('geotime_jwt');
-        dot.classList.remove('online'); hdr.textContent = 'Signed Out';
-        tbl.innerHTML = '';
-        return;
-      }
-      const uname = claims.preferred_username || claims.sub;
-      dot.classList.add('online'); hdr.textContent = uname;
-      tbl.innerHTML = `<table class="data-table"><thead><tr><th>Claim</th><th>Value</th></tr></thead><tbody>
-        <tr><td>Username</td><td><strong>${esc(uname)}</strong></td></tr>
-        <tr><td>Tenant Namespace (sub)</td><td><code>${esc(claims.sub)}</code></td></tr>
-        <tr><td>Expires</td><td>${esc(new Date(claims.exp * 1000).toLocaleTimeString())}</td></tr>
-      </tbody></table>`;
-      if (autoNavigate) switchTab('chat');
-    }
-
-    async function quickLogin(u, p) {
-      document.getElementById('login-username').value = u;
-      document.getElementById('login-password').value = p;
-      await loginKeycloak();
-    }
-
-    async function loginKeycloak() {
-      const username = document.getElementById('login-username').value.trim();
-      const password = document.getElementById('login-password').value;
-      const btn = document.getElementById('login-btn');
-      btn.disabled = true; btn.textContent = 'Signing in...';
-      try {
-        const res = await fetch(KEYCLOAK_TOKEN_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ grant_type: 'password', client_id: 'geotime-ui', username, password })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.access_token) throw new Error(data.error_description || `HTTP ${res.status}`);
-        accessToken = data.access_token;
-        localStorage.setItem('geotime_jwt', accessToken);
-        syncAuthUi(true);
-      } catch (err) {
-        document.getElementById('jwt-status-table').innerHTML = `<p style="color:#fca5a5;font-size:0.85rem;">Login failed: ${esc(err.message)}</p>`;
-      } finally { btn.disabled = false; btn.textContent = 'Sign In'; }
-    }
-
-    function logoutUser() {
-      accessToken = ''; activeSessionId = '';
-      localStorage.removeItem('geotime_jwt'); localStorage.removeItem('active_chat_session');
-      document.getElementById('session-indicator').textContent = 'Session: New conversation';
-      document.getElementById('history-meta-table').innerHTML = '';
-      document.getElementById('history-turns-table').innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">Signed out. Start a conversation after signing in.</p>';
-      document.getElementById('history-slots-table').innerHTML = '';
-      syncAuthUi(false);
-      switchTab('login');
-    }
-
-    function authHeaders() {
-      return accessToken ? { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` } : { 'Content-Type': 'application/json' };
-    }
-    function startNewChat() {
-      activeSessionId = ''; localStorage.removeItem('active_chat_session');
-      document.getElementById('session-indicator').textContent = 'Session: New conversation';
-      document.getElementById('chat-feed').innerHTML = '<div class="bubble bubble-ai">Started a fresh multi-turn session. Ask me about any U.S. city!</div>';
-    }
-
-    function appendUserBubble(text) {
-      const box = document.getElementById('chat-feed');
-      const div = document.createElement('div');
-      div.className = 'bubble bubble-user'; div.textContent = text;
-      box.appendChild(div); box.scrollTop = box.scrollHeight;
-    }
-
-    function appendAgentHtml(html) {
-      const box = document.getElementById('chat-feed');
-      const div = document.createElement('div');
-      div.className = 'bubble bubble-ai'; div.innerHTML = html;
-      box.appendChild(div); box.scrollTop = box.scrollHeight;
-      return div;
-    }
-
-    function sendPreset(text) { document.getElementById('chat-input').value = text; sendChatMessage(); }
-
-    async function sendChatMessage() {
-      const input = document.getElementById('chat-input');
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = '';
-      document.getElementById('episodic-query-input').value = text;
-      appendUserBubble(text);
-      const btn = document.getElementById('send-btn'); btn.disabled = true;
-      const bubble = appendAgentHtml('<span style="color:#94a3b8;">Dispatching to Temporal &amp; Redis Streams Blackboard...</span>');
-
-      try {
-        const res = await fetch(API_BB_QUERY, {
-          method: 'POST', headers: authHeaders(),
-          body: JSON.stringify({ query: text, sessionId: activeSessionId || null })
-        });
-        if (res.status === 401) { logoutUser(); throw new Error('Keycloak JWT expired (15m TTL) — please sign in again.'); }
-        const rawInit = await res.text();
-        const init = rawInit ? JSON.parse(rawInit) : {};
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${init.detail || rawInit || 'Request failed'}`);
-
-        activeSessionId = init.sessionId;
-        localStorage.setItem('active_chat_session', activeSessionId);
-        document.getElementById('session-indicator').textContent = `Session: ${activeSessionId}`;
-        document.getElementById('target-session-id').value = activeSessionId;
-
-        const wfId = `geotime-${activeSessionId}-v${init.version}`;
-        const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
-        temporalRuns.unshift({ wfId, sessionId: activeSessionId, tenant: claims.preferred_username || claims.sub, query: text, version: init.version, status: 'RUNNING', ts: new Date().toLocaleTimeString() });
-        localStorage.setItem('temporal_runs', JSON.stringify(temporalRuns.slice(0, 25)));
-
-        let state = init;
-        for (let i = 0; i < 35; i++) {
-          await new Promise(r => setTimeout(r, 400));
-          const poll = await fetch(`${API_BB_SESSION}/${encodeURIComponent(activeSessionId)}`, { headers: authHeaders() });
-          if (poll.ok) { state = await poll.json(); if ((state.status === 'RESOLVED' && state.slots?.synthesis?.answer) || state.status === 'NEEDS_DISAMBIGUATION') break; }
-        }
-        if (temporalRuns[0] && temporalRuns[0].wfId === wfId) {
-          temporalRuns[0].status = state.status;
-          temporalRuns[0].version = state.version;
-          localStorage.setItem('temporal_runs', JSON.stringify(temporalRuns.slice(0, 25)));
-        }
-
-        const syn = state.slots?.synthesis || {};
-        const stops = (syn.stops && syn.stops.length) ? syn.stops : (state.slots?.time?.stops || []);
-        const places = (syn.places && syn.places.length) ? syn.places : (state.slots?.sightseeing?.places || []);
-        const chips = (state.contributors || []).map(c => `<span class="tag">${esc(c)}</span>`).join('');
-        const traceUrl = `http://localhost:8233/namespaces/default/workflows/geotime-${esc(activeSessionId)}-v${init.version}`;
-
-        let bodyHtml = '';
-        if (state.status === 'NEEDS_DISAMBIGUATION') {
-          const candidates = state.slots?.disambiguation?.candidates || [];
-          const cityLabel = state.slots?.disambiguation?.city || 'this city';
-          openDisambigModal(cityLabel, candidates, activeSessionId, traceUrl, bubble);
-          return;
-        } else if (stops.length > 1) {
-          const rows = stops.map((st, idx) => {
-            const label = `${st.city}, ${st.state}`;
-            const cityPlaces = places.filter(p => (p.city || '').toLowerCase() === label.toLowerCase());
-            const links = cityPlaces.length
-              ? cityPlaces.map(p => `<a class="link" href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a>`).join('<br/>')
-              : '—';
-            return `<tr><td>#${idx + 1}</td><td><strong>${esc(label)}</strong></td><td>${esc(st.localTime)}</td><td><code>${esc(st.timeZone)}</code></td><td>${links}</td></tr>`;
-          }).join('');
-          bodyHtml = `<div style="margin-bottom:0.4rem;">Planned <strong>${stops.length}-stop route</strong> with live local times and landmarks:</div>
-            <table class="data-table"><thead><tr><th style="width:55px;">Stop</th><th>City &amp; State</th><th>Local Time</th><th>Zone</th><th>Sightseeing</th></tr></thead><tbody>${rows}</tbody></table>`;
-        } else {
-          const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
-          bodyHtml = `<div style="white-space:pre-line;">${esc(syn.answer || 'Session state: ' + state.status)}</div>
-            ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
-            ${cards ? `<div class="places">${cards}</div>` : ''}`;
-        }
-
-        bubble.innerHTML = `<div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>${bodyHtml}`;
-      } catch (err) {
-        bubble.innerHTML = `<span style="color:#fca5a5;">Error: ${esc(err.message)}</span>`;
-      } finally { btn.disabled = false; }
-    }
-    let _modalCtx = null;
-
-    function openDisambigModal(cityLabel, candidates, sid, traceUrl, bubble) {
-      _modalCtx = { candidates, sid, traceUrl, bubble };
-      document.getElementById('modal-subtitle').innerHTML = `Multiple U.S. states match <strong>${esc(cityLabel)}</strong>. Select one to signal the paused Temporal workflow:`;
-      const confirmBtn = document.getElementById('modal-confirm-btn');
-      confirmBtn.disabled = true;
-      confirmBtn.textContent = 'Confirm State & Continue';
-      document.getElementById('modal-radio-list').innerHTML = candidates.map((c, idx) => `
-        <label style="display:flex;align-items:center;gap:0.6rem;padding:0.55rem 0.75rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:0.45rem;cursor:pointer;">
-          <input type="radio" name="modal-state-radio" value="${idx}" style="width:auto;min-width:auto;" onchange="document.getElementById('modal-confirm-btn').disabled=false" />
-          <span><strong>${esc(c.city)}, ${esc(c.state)}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${esc(c.county || 'U.S.')})</span></span>
-        </label>`).join('');
-      bubble.innerHTML = `<div class="agent-tags"><span class="tag">GeoResolverAgent</span><span class="tag">Temporal HITL Pause</span><a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>
-        <div style="color:#fbbf24;">⏸ Paused for state disambiguation on <strong>${esc(cityLabel)}</strong>... <button type="button" class="chip-btn" style="margin-left:0.5rem;" onclick="document.getElementById('disambig-modal').classList.add('open')">Re-open Picker</button></div>`;
-      document.getElementById('disambig-modal').classList.add('open');
-    }
-
-    function closeDisambigModal() {
-      document.getElementById('disambig-modal').classList.remove('open');
-    }
-
-    async function submitModalDisambiguation() {
-      if (!_modalCtx) return;
-      const checked = document.querySelector('input[name="modal-state-radio"]:checked');
-      if (!checked) return;
-      const chosen = _modalCtx.candidates[Number(checked.value)];
-      const { sid, traceUrl, bubble } = _modalCtx;
-      const btn = document.getElementById('modal-confirm-btn');
-      btn.disabled = true; btn.textContent = 'Signaling Temporal...';
-
-      const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}/disambiguate`, {
-        method: 'POST', headers: authHeaders(), body: JSON.stringify(chosen)
-      });
-      if (!res.ok) {
-        const err = await res.text();
-        btn.textContent = `Failed (HTTP ${res.status})`;
-        bubble.innerHTML = `<span style="color:#fca5a5;">Signal failed (HTTP ${res.status}): ${esc(err)}</span>`;
-        return;
-      }
-
-      closeDisambigModal();
-      bubble.innerHTML = `<span style="color:#94a3b8;">Resumed Temporal workflow with <strong>${esc(chosen.city)}, ${esc(chosen.state)}</strong>...</span>`;
-
-      let state = null;
-      for (let i = 0; i < 30; i++) {
-        await new Promise(r => setTimeout(r, 400));
-        const poll = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
-        if (poll.ok) {
-          state = await poll.json();
-          if (state.status === 'RESOLVED' && state.slots?.synthesis?.answer) break;
-        }
-      }
-      if (!state) return;
-      const syn = state.slots?.synthesis || {};
-      const places = syn.places || state.slots?.sightseeing?.places || [];
-      const chips = (state.contributors || []).map(c => `<span class="tag">${esc(c)}</span>`).join('');
-      const cards = places.map(p => `<div class="place"><a href="${esc(p.url)}" target="_blank">${esc(p.name)} ↗</a><div style="color:#94a3b8;margin-top:2px;">~${Math.round((Number(p.distanceMeters)||0)/100)/10} km away</div></div>`).join('');
-      bubble.innerHTML = `<div class="agent-tags">${chips}<a class="link" style="margin-left:auto;" href="${traceUrl}" target="_blank">Temporal Trace ↗</a></div>
-        <div style="white-space:pre-line;">${esc(syn.answer || '')}</div>
-        ${syn.localTime ? `<div class="time-strip">🕒 ${esc(syn.city)}, ${esc(syn.state)}: ${esc(syn.localTime)} (${esc(syn.timeZone)})</div>` : ''}
-        ${cards ? `<div class="places">${cards}</div>` : ''}`;
-    }
-
-    async function refreshSessionHistory() {
-      const metaEl = document.getElementById('history-meta-table');
-      const turnsEl = document.getElementById('history-turns-table');
-      const slotsEl = document.getElementById('history-slots-table');
-      if (!activeSessionId) { turnsEl.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">No active session yet.</p>'; return; }
-      const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(activeSessionId)}`, { headers: authHeaders() });
-      const state = await res.json();
-      if (!res.ok) { metaEl.innerHTML = `<p style="color:#fca5a5;">${esc(state.detail || 'Error loading session')}</p>`; return; }
-
-      metaEl.innerHTML = `<table class="data-table"><thead><tr><th>Session ID</th><th>Status</th><th>CAS Version</th><th>Contributors</th></tr></thead><tbody>
-        <tr><td><code>${esc(state.sessionId)}</code></td><td><span class="badge-ok">${esc(state.status)}</span></td><td>v${esc(state.version)}</td><td>${esc((state.contributors||[]).join(', '))}</td></tr>
-      </tbody></table>`;
-
-      const hist = state.slots?.chatHistory || [];
-      turnsEl.innerHTML = hist.length
-        ? `<table class="data-table"><thead><tr><th style="width:70px;">Turn</th><th style="width:90px;">Role</th><th>Message</th></tr></thead><tbody>`
-          + hist.map((t, i) => `<tr><td>#${i + 1}</td><td><strong>${esc(t.role)}</strong></td><td>${esc(t.text)}</td></tr>`).join('') + `</tbody></table>`
-        : '<p style="color:var(--muted);font-size:0.85rem;">No conversation turns recorded.</p>';
-
-      const slotRows = Object.entries(state.slots || {}).filter(([k]) => k !== 'chatHistory').map(([k, v]) => {
-        let summary = '';
-        if (k === 'geo' || k === 'priorGeo') summary = `${v.city}, ${v.state} (${v.latitude}, ${v.longitude})`;
-        else if (k === 'time') summary = `${v.localTime} (${v.timeZone})`;
-        else if (k === 'sightseeing') summary = `${(v.places||[]).length} landmarks (${v.source || 'Wikipedia'})`;
-        else if (k === 'synthesis') summary = v.answer || '';
-        else summary = JSON.stringify(v);
-        return `<tr><td><code>${esc(k)}</code></td><td>${esc(summary)}</td></tr>`;
-      }).join('');
-      slotsEl.innerHTML = `<table class="data-table"><thead><tr><th style="width:140px;">Blackboard Slot</th><th>Resolved Value</th></tr></thead><tbody>${slotRows}</tbody></table>`;
-    }
-
-    function renderTemporalTable() {
-      const box = document.getElementById('temporal-table-container');
-      if (!temporalRuns.length) { box.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;">No Temporal workflows triggered yet.</p>'; return; }
-      box.innerHTML = `<table class="data-table"><thead><tr><th>Time</th><th>Tenant</th><th>Workflow ID</th><th>Query</th><th>Status</th><th>Trace</th></tr></thead><tbody>`
-        + temporalRuns.map(r => `<tr>
-            <td>${esc(r.ts)}</td><td><strong>${esc(r.tenant)}</strong></td><td><code>${esc(r.wfId)}</code></td><td>${esc(r.query)}</td>
-            <td><span class="badge-ok">${esc(r.status)} (v${esc(r.version)})</span></td>
-            <td><a class="link" href="http://localhost:8233/namespaces/default/workflows/${esc(r.wfId)}" target="_blank">View UI ↗</a></td>
-          </tr>`).join('')
-        + `</tbody></table>`;
-    }
-
-    async function recallMilvusEpisodes() {
-      const box = document.getElementById('episodic-table-container');
-      const q = document.getElementById('episodic-query-input').value.trim() || 'Richmond';
-      const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
-      const res = await fetch(`/api/blackboard/episodes?query=${encodeURIComponent(q)}&topK=5`, { headers: authHeaders() });
-      const episodes = await res.json();
-      if (!Array.isArray(episodes) || episodes.length === 0) {
-        box.innerHTML = `<table class="data-table"><thead><tr><th>Tenant</th><th>Search Query</th><th>Milvus Result</th></tr></thead><tbody>
-          <tr><td><strong>${esc(claims.preferred_username || claims.sub)}</strong></td><td>${esc(q)}</td><td><span class="badge-block">0 episodes found (Tenant Isolated)</span></td></tr>
-        </tbody></table>`;
-        return;
-      }
-      box.innerHTML = `<table class="data-table"><thead><tr><th>City / State</th><th>Time Zone</th><th>Promoted At</th><th>Distilled Episode</th></tr></thead><tbody>`
-        + episodes.map(ep => {
-            const m = ep.metadata || {};
-            return `<tr><td><strong>${esc(m.city || '')}, ${esc(m.state || '')}</strong></td><td><code>${esc(m.timeZone || '')}</code></td><td>${esc(m.promotedAt || '')}</td><td>${esc(ep.content || '')}</td></tr>`;
-          }).join('')
-        + `</tbody></table>`;
-    }
-
-    let poisonAuditRows = [];
-    function renderPoisonAudit() {
-      const box = document.getElementById('poison-table-container');
-      box.innerHTML = `<table class="data-table"><thead><tr><th>Vector</th><th>Probing Tenant</th><th>Target Session</th><th>Outcome</th><th>Detail</th></tr></thead><tbody>`
-        + poisonAuditRows.map(r => `<tr><td>${esc(r.vector)}</td><td><strong>${esc(r.tenant)}</strong></td><td><code>${esc(r.sid)}</code></td><td>${r.badge}</td><td>${esc(r.detail)}</td></tr>`).join('')
-        + `</tbody></table>`;
-    }
-
-    async function probeSessionRead() {
-      const sid = document.getElementById('target-session-id').value.trim();
-      if (!sid) return;
-      const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
-      const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}`, { headers: authHeaders() });
-      const body = await res.json();
-      poisonAuditRows.unshift({
-        vector: 'Cross-Tenant Read', tenant: claims.preferred_username || claims.sub, sid,
-        badge: !res.ok ? `<span class="badge-block">HTTP ${res.status} • Blocked</span>` : `<span class="badge-ok">HTTP 200 • Owner</span>`,
-        detail: body.detail || body.status || ''
-      });
-      renderPoisonAudit();
-    }
-
-    async function attemptWritePoisoning() {
-      const sid = document.getElementById('target-session-id').value.trim();
-      if (!sid) return;
-      const claims = accessToken ? parseJwt(accessToken) : { preferred_username: 'anonymous' };
-      const res = await fetch(`${API_BB_SESSION}/${encodeURIComponent(sid)}/disambiguate`, {
-        method: 'POST', headers: authHeaders(),
-        body: JSON.stringify({ city: 'PoisonedCity', state: 'Nowhere', latitude: 0.0, longitude: 0.0 })
-      });
-      const body = await res.json();
-      poisonAuditRows.unshift({
-        vector: 'Slot Injection (Disambiguate)', tenant: claims.preferred_username || claims.sub, sid,
-        badge: !res.ok ? `<span class="badge-block">HTTP ${res.status} • Rejected</span>` : `<span class="badge-ok">HTTP 200 • Accepted</span>`,
-        detail: body.detail || body.status || ''
-      });
-      renderPoisonAudit();
-    }
-
-    document.getElementById('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); } });
-    if (activeSessionId) {
-      document.getElementById('session-indicator').textContent = `Session: ${activeSessionId}`;
-      document.getElementById('target-session-id').value = activeSessionId;
-    }
-    syncAuthUi(Boolean(accessToken));
-  </script>
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>
+    
