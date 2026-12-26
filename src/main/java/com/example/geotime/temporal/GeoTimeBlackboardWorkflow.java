@@ -1,12 +1,13 @@
 package com.example.geotime.temporal;
 
-import com.example.geotime.blackboard.model.BlackboardState;
 import io.temporal.workflow.QueryMethod;
 import io.temporal.workflow.SignalMethod;
 import io.temporal.workflow.WorkflowInterface;
 import io.temporal.workflow.WorkflowMethod;
 
 import java.util.Map;
+
+import com.aiops.context.blackboard.model.BlackboardState;
 
 @WorkflowInterface
 public interface GeoTimeBlackboardWorkflow {

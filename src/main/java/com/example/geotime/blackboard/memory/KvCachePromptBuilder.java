@@ -1,7 +1,9 @@
 package com.example.geotime.blackboard.memory;
 
-import com.example.geotime.blackboard.model.BlackboardState;
+
 import org.springframework.stereotype.Component;
+
+import com.aiops.context.blackboard.model.BlackboardState;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;

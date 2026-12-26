@@ -1,9 +1,10 @@
 package com.example.geotime.blackboard.agent;
 
-import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.model.BlackboardState;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
+import com.aiops.context.blackboard.agent.BlackboardAgent;
+import com.aiops.context.blackboard.bus.RedisStreamBlackboardBus;
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.example.geotime.tools.GeoTimeTools;
 import com.example.geotime.tools.GeoTimeTools.TimeApiZoneResponse;
 import org.slf4j.Logger;

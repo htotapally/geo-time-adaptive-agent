@@ -1,9 +1,9 @@
 package com.example.geotime.blackboard.memory;
 
-import com.example.geotime.blackboard.agent.BlackboardAgent;
+import com.aiops.context.blackboard.agent.BlackboardAgent;
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.example.geotime.blackboard.agent.SynthesizerAgent;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;

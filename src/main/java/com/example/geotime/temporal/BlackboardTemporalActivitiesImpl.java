@@ -1,10 +1,10 @@
 package com.example.geotime.temporal;
 
+import com.aiops.context.blackboard.bus.RedisStreamBlackboardBus;
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.example.geotime.blackboard.agent.GeoResolverAgent;
-import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.model.BlackboardState;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;

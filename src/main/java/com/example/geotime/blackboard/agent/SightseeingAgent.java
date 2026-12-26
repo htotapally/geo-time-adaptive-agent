@@ -1,8 +1,9 @@
 package com.example.geotime.blackboard.agent;
 
-import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
+import com.aiops.context.blackboard.agent.BlackboardAgent;
+import com.aiops.context.blackboard.bus.RedisStreamBlackboardBus;
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;

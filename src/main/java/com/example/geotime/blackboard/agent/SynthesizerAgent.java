@@ -1,11 +1,12 @@
 package com.example.geotime.blackboard.agent;
 
-import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
 import com.example.geotime.blackboard.memory.KvCachePromptBuilder;
+import com.aiops.context.blackboard.agent.BlackboardAgent;
+import com.aiops.context.blackboard.bus.RedisStreamBlackboardBus;
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.aiops.context.memory.LongTermMemoryStore;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.model.BlackboardState;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;

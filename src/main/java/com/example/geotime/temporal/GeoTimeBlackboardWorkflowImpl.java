@@ -1,6 +1,5 @@
 package com.example.geotime.temporal;
 
-import com.example.geotime.blackboard.model.BlackboardState;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
 import io.temporal.workflow.TimerOptions;
@@ -8,6 +7,8 @@ import io.temporal.workflow.Workflow;
 
 import java.time.Duration;
 import java.util.Map;
+
+import com.aiops.context.blackboard.model.BlackboardState;
 
 public class GeoTimeBlackboardWorkflowImpl implements GeoTimeBlackboardWorkflow {
 

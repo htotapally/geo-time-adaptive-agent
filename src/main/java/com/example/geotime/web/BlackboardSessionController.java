@@ -1,9 +1,9 @@
 package com.example.geotime.web;
 
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.example.geotime.blackboard.memory.EpisodicMemoryPromoter;
-import com.example.geotime.blackboard.model.BlackboardState;
 import com.example.geotime.blackboard.service.DisambiguationService;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
 import com.example.geotime.security.CurrentUserProvider;
 import com.example.geotime.security.UserContext;
 import com.example.geotime.temporal.GeoTimeBlackboardWorkflow;

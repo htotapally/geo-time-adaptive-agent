@@ -1,6 +1,6 @@
 package com.example.geotime.temporal;
 
-import com.example.geotime.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.model.BlackboardState;
 import io.temporal.activity.ActivityInterface;
 import io.temporal.activity.ActivityMethod;
 

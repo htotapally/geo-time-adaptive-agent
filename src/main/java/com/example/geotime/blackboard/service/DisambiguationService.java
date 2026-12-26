@@ -1,9 +1,9 @@
 package com.example.geotime.blackboard.service;
 
-import com.example.geotime.blackboard.exception.InvalidBlackboardTransitionException;
-import com.example.geotime.blackboard.exception.SessionExpiredException;
-import com.example.geotime.blackboard.model.BlackboardState;
-import com.example.geotime.blackboard.repository.BlackboardRepository;
+import com.aiops.context.blackboard.exception.InvalidBlackboardTransitionException;
+import com.aiops.context.blackboard.exception.SessionExpiredException;
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.repository.BlackboardRepository;
 import com.example.geotime.temporal.GeoTimeBlackboardWorkflow;
 import io.temporal.client.WorkflowClient;
 import org.slf4j.Logger;

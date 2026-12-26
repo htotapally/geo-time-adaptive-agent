@@ -1,11 +1,11 @@
 package com.example.geotime.blackboard;
 
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
 import com.example.geotime.blackboard.agent.SynthesizerAgent;
 import com.example.geotime.blackboard.memory.EpisodicMemoryPromoter;
 import com.example.geotime.blackboard.memory.KvCachePromptBuilder;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.model.BlackboardState;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.document.Document;

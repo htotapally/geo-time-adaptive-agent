@@ -1,10 +1,10 @@
 package com.example.geotime.blackboard;
 
-import com.example.geotime.blackboard.bus.RedisStreamBlackboardBus;
-import com.example.geotime.blackboard.model.BlackboardEvent;
-import com.example.geotime.blackboard.model.BlackboardState;
-import com.example.geotime.blackboard.store.BlackboardStateStore;
-import com.example.geotime.blackboard.store.OptimisticLockConflictException;
+import com.aiops.context.blackboard.bus.RedisStreamBlackboardBus;
+import com.aiops.context.blackboard.model.BlackboardEvent;
+import com.aiops.context.blackboard.model.BlackboardState;
+import com.aiops.context.blackboard.store.BlackboardStateStore;
+import com.aiops.context.blackboard.store.OptimisticLockConflictException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
