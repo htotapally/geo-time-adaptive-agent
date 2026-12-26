@@ -6,6 +6,8 @@ An enterprise **Java 21 + Spring Boot 3.4 + Spring AI 1.0** multi-agent travel a
 
 ## Architecture Overview
 
+![Enterprise Java 21 Multi-Agent Context & Evaluation Architecture](docs/architecture.jpg)
+
 1. **Short-Term Multi-Agent State (`geotime-redis` + Redis Stream Blackboard):**
    - Coordinates specialized agents (`GeoResolverAgent`, `TimeZoneAgent`, `SightseeingAgent`, and `SynthesizerAgent`) using optimistic locking (`mergeSlotWithRetry`) and capped 2-turn conversational history.
    - Supports Human-in-the-Loop (`NEEDS_DISAMBIGUATION`) pauses for ambiguous U.S. city names (e.g., *Springfield*).
@@ -92,6 +94,8 @@ This repository includes a 10-case Golden Dataset (`evals/travel-concierge-golde
 geo-time-mcp-server/
 ├── Dockerfile                          # Multi-stage build installing aiops-context-starter + app
 ├── docker-compose.yml                  # Redis, Mem0, pgvector, and Spring Boot service stack
+├── docs/
+│   └── architecture.jpg                # System architecture diagram
 ├── evals/
 │   ├── travel-concierge-golden.json    # 10-case regression dataset (JSON)
 │   └── travel-concierge-golden.csv     # 10-case regression dataset (Langfuse CSV import)
