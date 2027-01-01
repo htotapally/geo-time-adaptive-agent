@@ -47,8 +47,27 @@ services:
       POSTGRES_PASSWORD: mem0_password
       OPENAI_API_KEY: bifrost-local
       OPENAI_BASE_URL: http://mcp-bifrost-gateway:8080/v1
-      MEM0_DEFAULT_LLM_MODEL: gemini/gemini-3.5-flash-lite
-      MEM0_DEFAULT_EMBEDDER_MODEL: gemini/gemini-embedding-001
+      MEM0_DEFAULT_LLM_MODEL: ollama/qwen2.5-coder:7b
+      MEM0_DEFAULT_EMBEDDER_MODEL: ollama/nomic-embed-text:latest
+    networks:
+      - mcp_default
+    restart: unless-stopped
+
+  solr:
+    image: solr:9-slim
+    container_name: aiops-solr
+    ports:
+      - "8983:8983"
+    command:
+      - solr-precreate
+      - entity_resolution
+    volumes:
+      - solr_data:/var/solr
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8983/solr/entity_resolution/admin/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     networks:
       - mcp_default
     restart: unless-stopped
@@ -73,6 +92,7 @@ services:
       REDIS_HOST: geotime-redis
       REDIS_PORT: "6379"
       MEM0_BASE_URL: http://mem0:8000
+      SOLR_BASE_URL: http://aiops-solr:8983
       TEMPORAL_TARGET: aiops-temporal:7233
       TEMPORAL_NAMESPACE: default
       SPRING_AI_VECTORSTORE_MILVUS_CLIENT_HOST: host.docker.internal
@@ -103,3 +123,6 @@ networks:
     external: true
   langfuse_default:
     external: true
+
+volumes:
+  solr_data:
