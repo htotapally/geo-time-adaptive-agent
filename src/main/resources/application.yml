@@ -30,11 +30,11 @@ spring:
       chat: openai
       embedding: ollama
     openai:
-      base-url: http://localhost:18080
+      base-url: ${BIFROST_HOST_URL:http://localhost:18080}
       api-key: CDOT_AI_SECRET_SECURE_TOKEN_2026_XYZ
       chat:
         options:
-          model: ollama/qwen2.5:7b
+          model: ${PRIMARY_EXTRACTION_MODEL:ollama/qwen2.5-coder:7b}
           temperature: 0.1
     ollama:
       base-url: ${OLLAMA_URL:http://localhost:11434}
@@ -70,6 +70,8 @@ aiops:
     search-limit: ${MEM0_SEARCH_LIMIT:5}
     min-score: ${MEM0_MIN_SCORE:0.35}
     user-only-writes: true
+  channels:
+    enabled: true		
   langfuse:
     enabled: true
     drop-security-spans: true

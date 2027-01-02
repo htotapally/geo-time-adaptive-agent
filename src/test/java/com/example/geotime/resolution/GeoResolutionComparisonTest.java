@@ -86,23 +86,25 @@ class GeoResolutionComparisonTest {
 
         AiopsContextProperties.Mem0 mem0Props = new AiopsContextProperties.Mem0();
         mem0Props.setEnabled(true);
-        mem0Props.setBaseUrl("http://localhost:8888");
+        mem0Props.setBaseUrl(cfg("MEM0_URL", "http://localhost:8888"));
         mem0Props.setSearchLimit(5);
-        mem0Props.setMinScore(0.0);
+        mem0Props.setMinScore(Double.parseDouble(cfg("MEM0_MIN_SCORE", "0.25")));
         mem0Props.setUserOnlyWrites(true);
         mem0MemoryService = new Mem0MemoryService(mem0Props);
 
         OpenAiApi openAiApi = OpenAiApi.builder()
-                .baseUrl("http://localhost:18080")
+        		.baseUrl(cfg("BIFROST_HOST_URL", "http://localhost:18080"))
                 .apiKey("CDOT_AI_SECRET_SECURE_TOKEN_2026_XYZ")
                 .build();
+        
         OpenAiChatModel chatModel = OpenAiChatModel.builder()
                 .openAiApi(openAiApi)
                 .defaultOptions(OpenAiChatOptions.builder()
-                        .model("ollama/qwen2.5-coder:7b")
-                        .temperature(0.1)
-                        .build())
+        		.model(cfg("PRIMARY_EXTRACTION_MODEL", "ollama/qwen2.5-coder:7b"))
+                .temperature(0.1)
+                .build())
                 .build();
+        
         ChatClient.Builder chatClientBuilder = ChatClient.builder(chatModel);
 
         List<EntityExtractor<List<CityStop>>> extractors = List.of(
@@ -115,7 +117,7 @@ class GeoResolutionComparisonTest {
                 realGeoTimeTools, stateStore, streamBus, mem0MemoryService, extractors
         );
 
-        solrClient = new SolrEntityIndexClient("http://localhost:8983", "entity_resolution");
+        solrClient = new SolrEntityIndexClient(cfg("SOLR_URL", "http://localhost:8983"), "entity_resolution");        
         GeoRouteResolutionPlugin plugin = new GeoRouteResolutionPlugin();
         EntityExtractor<CompositeEntity<GeoRouteCore>> pluginExtractor =
                 new GeoRouteEntityExtractorAdapter(extractors, realGeoTimeTools);
@@ -136,8 +138,8 @@ class GeoResolutionComparisonTest {
                 stateStore,
                 streamBus,
                 new HitlPolicyFlyweightFactory(),
-                "http://localhost:8101",
-                "http://localhost:8102"
+                cfg("RAGAS_URL", "http://localhost:8101"),
+                cfg("DEEPEVAL_URL", "http://localhost:8102")
         );
     }
 
@@ -300,6 +302,7 @@ class GeoResolutionComparisonTest {
         Map<String, Double> legacyEval = evaluateOutcomeWithJudges(
                 userId, legacySession, turn2, legacyFinal.status(), legacyStops, List.of(), contexts, groundTruth
         );
+        
         Map<String, Double> pluginEval = evaluateOutcomeWithJudges(
                 userId, pluginSession, turn2,
                 stateStore.load(userId, pluginSession).orElseThrow().status(),
@@ -506,6 +509,10 @@ class GeoResolutionComparisonTest {
             List<String> contexts,
             String groundTruth
     ) {
+    	if (Boolean.parseBoolean(cfg("skipEvals", "false"))) {
+            return Map.of();
+        }
+    	
         String synthesizedAnswer;
         if (validationErrors != null && !validationErrors.isEmpty()) {
             synthesizedAnswer = "VALIDATION_ERROR: " + String.join("; ", validationErrors);
@@ -602,4 +609,12 @@ class GeoResolutionComparisonTest {
             boolean pluginHitl,
             List<String> pluginValidationErrors
     ) {}
+    
+    private static String cfg(String key, String fallback) {
+        String prop = System.getProperty(key);
+        if (prop != null && !prop.isBlank()) return prop;
+        String env = System.getenv(key);
+        return (env != null && !env.isBlank()) ? env : fallback;
+    }
+    
 }

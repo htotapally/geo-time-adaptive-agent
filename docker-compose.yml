@@ -93,6 +93,7 @@ services:
       REDIS_PORT: "6379"
       MEM0_BASE_URL: http://mem0:8000
       SOLR_BASE_URL: http://aiops-solr:8983
+      GRAPHITI_BASE_URL: http://docker.internal
       TEMPORAL_TARGET: aiops-temporal:7233
       TEMPORAL_NAMESPACE: default
       SPRING_AI_VECTORSTORE_MILVUS_CLIENT_HOST: host.docker.internal
